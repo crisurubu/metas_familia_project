@@ -2,6 +2,13 @@ import { formatarMoeda, formatarPercentual } from '../../../shared/utils/formata
 
 export function MetaCard({ meta, onAbrir }) {
   const percentual = Math.min(100, Number(meta.percentualConcluido || 0))
+  const participantes = meta.participantes || []
+  const donoNome =
+    meta.donoNome ||
+    meta.donoUsername ||
+    meta.dono?.nome ||
+    meta.dono?.username ||
+    '—'
 
   return (
     <div style={styles.card} onClick={() => onAbrir(meta.id)}>
@@ -34,6 +41,33 @@ export function MetaCard({ meta, onAbrir }) {
 
       <div style={styles.progressTrack}>
         <div style={{ ...styles.progressFill, width: `${percentual}%` }} />
+      </div>
+
+      <div style={styles.pessoasBox}>
+        <div style={styles.pessoaLinha}>
+          <span style={styles.pessoaLabel}>Dono:</span>
+          <span style={styles.donoBadge}>{donoNome}</span>
+        </div>
+
+        <div style={styles.pessoaLinha}>
+          <span style={styles.pessoaLabel}>
+            Participantes ({participantes.length}):
+          </span>
+          <div style={styles.participantesRow}>
+            {participantes.length > 0 ? (
+              participantes.map((p, index) => (
+                <span
+                  key={p.id || p.usuarioId || index}
+                  style={styles.partBadge}
+                >
+                  {p.nome || p.username || p.email || p.usuarioId}
+                </span>
+              ))
+            ) : (
+              <span style={styles.semPart}>Apenas o dono</span>
+            )}
+          </div>
+        </div>
       </div>
 
       <div style={styles.footer}>
@@ -122,6 +156,50 @@ const styles = {
     backgroundColor: '#10b981',
     borderRadius: '999px',
     transition: 'width 0.3s ease',
+  },
+  pessoasBox: {
+    paddingTop: '0.75rem',
+    borderTop: '1px solid #334155',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.45rem',
+  },
+  pessoaLinha: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    flexWrap: 'wrap',
+  },
+  pessoaLabel: {
+    fontSize: '0.75rem',
+    color: '#94a3b8',
+  },
+  donoBadge: {
+    fontSize: '0.75rem',
+    fontWeight: 600,
+    padding: '0.18rem 0.55rem',
+    borderRadius: '999px',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    color: '#6ee7b7',
+    border: '1px solid rgba(16, 185, 129, 0.35)',
+  },
+  participantesRow: {
+    display: 'flex',
+    gap: '0.35rem',
+    flexWrap: 'wrap',
+  },
+  partBadge: {
+    fontSize: '0.73rem',
+    padding: '0.18rem 0.5rem',
+    borderRadius: '999px',
+    backgroundColor: '#0f172a',
+    color: '#cbd5e1',
+    border: '1px solid #334155',
+  },
+  semPart: {
+    fontSize: '0.73rem',
+    color: '#64748b',
+    fontStyle: 'italic',
   },
   footer: {
     display: 'flex',

@@ -10,6 +10,12 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
   const [processandoNumero, setProcessandoNumero] = useState(null)
   const [cancelando, setCancelando] = useState(false)
 
+  // Estados para adicionar participante
+  const [identificador, setIdentificador] = useState('')
+  const [adicionando, setAdicionando] = useState(false)
+  const [erroParticipante, setErroParticipante] = useState('')
+  const [sucessoParticipante, setSucessoParticipante] = useState('')
+
   const carregarMeta = useCallback(async () => {
     setCarregando(true)
     setErro('')
@@ -39,6 +45,29 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
       setErro(err.message || 'Erro ao atualizar depósito.')
     } finally {
       setProcessandoNumero(null)
+    }
+  }
+
+  async function handleAdicionarParticipante(event) {
+    event.preventDefault()
+    setErroParticipante('')
+    setSucessoParticipante('')
+
+    if (!identificador.trim()) {
+      setErroParticipante('Informe o username ou e-mail do familiar.')
+      return
+    }
+
+    setAdicionando(true)
+    try {
+      const atualizada = await metaApi.adicionarParticipante(metaId, identificador.trim())
+      setMeta(atualizada)
+      setIdentificador('')
+      setSucessoParticipante('Participante adicionado com sucesso!')
+    } catch (err) {
+      setErroParticipante(err.message || 'Erro ao adicionar participante.')
+    } finally {
+      setAdicionando(false)
     }
   }
 
@@ -82,6 +111,7 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
   }
 
   const percentual = Math.min(100, Number(meta.percentualConcluido || 0))
+  const participantes = meta.participantes || []
 
   return (
     <div style={styles.page}>
@@ -137,6 +167,47 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
           <div style={styles.progressTrack}>
             <div style={{ ...styles.progressFill, width: `${percentual}%` }} />
           </div>
+        </div>
+
+        <div style={styles.participantesCard}>
+          <div style={styles.participantesHeader}>
+            <h2 style={styles.participantesTitle}>
+              Participantes ({participantes.length})
+            </h2>
+          </div>
+
+          {participantes.length > 0 && (
+            <div style={styles.participantesLista}>
+              {participantes.map((p, index) => (
+                <span key={p.id || p.usuarioId || index} style={styles.participanteBadge}>
+                  {p.nome || p.username || p.email || p.usuarioId}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {meta.status !== 'CANCELADA' && (
+            <form onSubmit={handleAdicionarParticipante} style={styles.participanteForm}>
+              <input
+                type="text"
+                value={identificador}
+                onChange={(e) => setIdentificador(e.target.value)}
+                placeholder="Username ou e-mail do familiar"
+                disabled={adicionando}
+                style={styles.input}
+              />
+              <button
+                type="submit"
+                disabled={adicionando}
+                style={styles.addBtn}
+              >
+                {adicionando ? 'Adicionando...' : '+ Adicionar'}
+              </button>
+            </form>
+          )}
+
+          {erroParticipante && <div style={styles.msgErro}>{erroParticipante}</div>}
+          {sucessoParticipante && <div style={styles.msgSucesso}>{sucessoParticipante}</div>}
         </div>
 
         <section style={styles.section}>
@@ -201,7 +272,7 @@ const styles = {
     border: '1px solid #334155',
     borderRadius: '12px',
     padding: '1.5rem',
-    marginBottom: '2rem',
+    marginBottom: '1.25rem',
   },
   resumoHeader: {
     display: 'flex',
@@ -261,6 +332,70 @@ const styles = {
     backgroundColor: '#10b981',
     borderRadius: '999px',
     transition: 'width 0.3s ease',
+  },
+  participantesCard: {
+    backgroundColor: '#1e293b',
+    border: '1px solid #334155',
+    borderRadius: '12px',
+    padding: '1.25rem 1.5rem',
+    marginBottom: '2rem',
+  },
+  participantesHeader: {
+    marginBottom: '0.75rem',
+  },
+  participantesTitle: {
+    margin: 0,
+    fontSize: '1rem',
+    color: '#f8fafc',
+  },
+  participantesLista: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '0.5rem',
+    marginBottom: '1rem',
+  },
+  participanteBadge: {
+    padding: '0.3rem 0.7rem',
+    borderRadius: '999px',
+    backgroundColor: '#0f172a',
+    border: '1px solid #334155',
+    color: '#cbd5e1',
+    fontSize: '0.82rem',
+  },
+  participanteForm: {
+    display: 'flex',
+    gap: '0.75rem',
+    flexWrap: 'wrap',
+  },
+  input: {
+    flex: '1 1 240px',
+    padding: '0.65rem 0.85rem',
+    borderRadius: '8px',
+    border: '1px solid #475569',
+    backgroundColor: '#0f172a',
+    color: '#f8fafc',
+    fontSize: '0.9rem',
+    outline: 'none',
+  },
+  addBtn: {
+    padding: '0.65rem 1.15rem',
+    borderRadius: '8px',
+    border: 'none',
+    backgroundColor: '#10b981',
+    color: '#0f172a',
+    cursor: 'pointer',
+    fontWeight: 700,
+    fontSize: '0.9rem',
+  },
+  msgErro: {
+    marginTop: '0.65rem',
+    color: '#fca5a5',
+    fontSize: '0.85rem',
+  },
+  msgSucesso: {
+    marginTop: '0.65rem',
+    color: '#6ee7b7',
+    fontSize: '0.85rem',
   },
   section: {
     marginTop: '1rem',

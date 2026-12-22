@@ -11,6 +11,12 @@ export const metaApi = {
       body: JSON.stringify(dados),
     }),
 
+  adicionarParticipante: (metaId, identificador) =>
+    apiRequest(`/metas/${metaId}/participantes`, {
+      method: 'POST',
+      body: JSON.stringify({ identificador }),
+    }),
+
   confirmarLinha: (metaId, numero) =>
     apiRequest(`/metas/${metaId}/linhas/${numero}/confirmar`, {
       method: 'PATCH',
