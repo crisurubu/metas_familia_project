@@ -3,10 +3,12 @@ package br.com.metas.familia.goal.interfaces.controller;
 import br.com.metas.familia.goal.application.dto.CriarMetaCommand;
 import br.com.metas.familia.goal.application.dto.MetaDetalheDto;
 import br.com.metas.familia.goal.application.dto.MetaResumoDto;
+import br.com.metas.familia.goal.application.service.AdicionarParticipanteService;
 import br.com.metas.familia.goal.application.service.CancelarMetaService;
 import br.com.metas.familia.goal.application.service.ConsultarMetaService;
 import br.com.metas.familia.goal.application.service.CriarMetaService;
 import br.com.metas.familia.goal.application.service.GerenciarLinhaMetaService;
+import br.com.metas.familia.goal.interfaces.dto.AdicionarParticipanteRequest;
 import br.com.metas.familia.goal.interfaces.dto.CriarMetaRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,17 +37,20 @@ public class MetaController {
     private final ConsultarMetaService consultarMetaService;
     private final GerenciarLinhaMetaService gerenciarLinhaMetaService;
     private final CancelarMetaService cancelarMetaService;
+    private final AdicionarParticipanteService adicionarParticipanteService;
 
     public MetaController(
             CriarMetaService criarMetaService,
             ConsultarMetaService consultarMetaService,
             GerenciarLinhaMetaService gerenciarLinhaMetaService,
-            CancelarMetaService cancelarMetaService
+            CancelarMetaService cancelarMetaService,
+            AdicionarParticipanteService adicionarParticipanteService
     ) {
         this.criarMetaService = criarMetaService;
         this.consultarMetaService = consultarMetaService;
         this.gerenciarLinhaMetaService = gerenciarLinhaMetaService;
         this.cancelarMetaService = cancelarMetaService;
+        this.adicionarParticipanteService = adicionarParticipanteService;
     }
 
     @PostMapping
@@ -80,6 +85,19 @@ public class MetaController {
     ) {
         UUID usuarioId = extrairUsuarioId(authentication);
         return ResponseEntity.ok(consultarMetaService.buscarPorId(metaId, usuarioId));
+    }
+
+    @PostMapping("/{metaId}/participantes")
+    @Operation(summary = "Adicionar participante a uma meta pelo username ou e-mail")
+    public ResponseEntity<MetaDetalheDto> adicionarParticipante(
+            @PathVariable UUID metaId,
+            @Valid @RequestBody AdicionarParticipanteRequest request,
+            Authentication authentication
+    ) {
+        UUID solicitanteId = extrairUsuarioId(authentication);
+        return ResponseEntity.ok(
+                adicionarParticipanteService.executar(metaId, solicitanteId, request.identificador())
+        );
     }
 
     @PatchMapping("/{metaId}/linhas/{numero}/confirmar")
