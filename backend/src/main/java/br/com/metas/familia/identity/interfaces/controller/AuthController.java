@@ -36,6 +36,7 @@ public class AuthController {
     private final JwtService jwtService;
     private final String cookieName;
     private final boolean cookieSecure;
+    private final String cookieSameSite;
 
     public AuthController(
             CadastrarUsuarioService cadastrarUsuarioService,
@@ -43,7 +44,8 @@ public class AuthController {
             ConsultarUsuarioPort consultarUsuarioPort,
             JwtService jwtService,
             @Value("${app.jwt.cookie-name:metas_token}") String cookieName,
-            @Value("${app.jwt.cookie-secure:false}") boolean cookieSecure
+            @Value("${app.jwt.cookie-secure:false}") boolean cookieSecure,
+            @Value("${app.jwt.cookie-same-site:Lax}") String cookieSameSite
     ) {
         this.cadastrarUsuarioService = cadastrarUsuarioService;
         this.autenticarUsuarioService = autenticarUsuarioService;
@@ -51,6 +53,7 @@ public class AuthController {
         this.jwtService = jwtService;
         this.cookieName = cookieName;
         this.cookieSecure = cookieSecure;
+        this.cookieSameSite = cookieSameSite;
     }
 
     @PostMapping("/cadastro")
@@ -83,7 +86,7 @@ public class AuthController {
                 .secure(cookieSecure)
                 .path("/")
                 .maxAge(jwtService.getExpiracaoSegundos())
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .build();
 
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
@@ -98,7 +101,7 @@ public class AuthController {
                 .secure(cookieSecure)
                 .path("/")
                 .maxAge(0)
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .build();
 
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
