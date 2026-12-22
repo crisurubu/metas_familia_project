@@ -1,0 +1,97 @@
+================================================================
+DOCUMENTAÇÃO DO PROJETO: metas_familia_project
+Data de início: 21/12/2026
+Ambiente: Linux Ubuntu (Terminal) + Docker
+================================================================
+
+1. VISÃO GERAL E ESCOPO
+- Sistema de metas de economia familiar baseado em tabela progressiva
+  (ex: R$ 1,00 em R$ 1,00 até atingir o valor alvo, ajustando a última
+  linha para cravar o valor exato da meta).
+- Depósitos livres (sem data/semana obrigatória).
+- Compartilhamento entre usuários (família/casal) via busca por
+  username ou e-mail.
+- Chave Pix configurada na meta para facilitar os depósitos.
+- Confirmação via checkbox e registro de Auditoria imutável (quem
+  confirmou/estornou, qual linha/valor e data/hora exatas).
+
+2. STACK E ARQUITETURA
+- Backend: Java + Spring Boot com DDD (domínios: identity e goal).
+- Segurança: JWT em cookie HttpOnly (Secure, SameSite) e senha com BCrypt.
+- Frontend: React (Vite + JSX, dark mode).
+- Banco de Dados: PostgreSQL.
+- Isolamento Docker: projeto separado de ~/prototipo_project (flash_oficina),
+  com containers, rede e portas exclusivos:
+- PostgreSQL (metas_db):       127.0.0.1:5433:5432
+- Backend (metas_backend):     127.0.0.1:8085:8080
+- Frontend (metas_frontend):   8082:80
+- Rede:                        metas_net
+- Volume:                      metas_postgres_data
+
+3. PASSO A PASSO EXECUTADO NO TERMINAL LINUX
+
+Passo 1: Acessar a pasta home do usuário
+Comando:
+  cd /home/cristiano-bispo
+O que faz: Move o terminal para o diretório raiz do usuário (/home/cristiano-bispo,
+representado pelo símbolo ~).
+
+Passo 2: Criar a pasta do projeto e os arquivos base
+Comando:
+  mkdir -p metas_familia_project && touch metas_familia_project/docker-compose.yml metas_familia_project/.env.example metas_familia_project/.env
+O que faz:
+- mkdir -p: Cria a pasta metas_familia_project sem gerar erro caso ela já exista.
+- &&: Executa o próximo comando somente se o anterior der certo.
+- touch: Cria os três arquivos vazios (.env, .env.example e docker-compose.yml).
+Obs.: Não criamos backend/ e frontend/ manualmente agora para evitar pastas
+duplicadas quando o Spring Initializr e o Vite gerarem os projetos.
+
+Passo 3: Entrar na pasta do projeto e listar tudo (inclusive ocultos)
+Comando:
+  cd metas_familia_project && ls -la
+O que faz: Entra em ~/metas_familia_project e lista os arquivos com detalhes (-l)
+e arquivos ocultos que começam com ponto (-a), confirmando que .env, .env.example
+e docker-compose.yml foram criados.
+
+Passo 4: Criar a pasta documentos e o arquivo de registro
+Comandos:
+  mkdir -p documentos
+  touch documentos/fluxo_criacao.txt
+  ls -la documentos
+O que faz: Como o terminal já estava dentro de ~/metas_familia_project, criamos
+a subpasta documentos/ e o arquivo fluxo_criacao.txt usando caminho relativo.
+
+Passo 5: Configurar .env.example, .env, docker-compose.yml e subir o banco
+O que fizemos:
+- Abrimos a pasta metas_familia_project no VS Code.
+- Preenchemos o .env.example com as variáveis modelo (sem segredos reais).
+- Preenchemos o .env local com as credenciais/chaves e as portas isoladas
+  (POSTGRES_PORT=5433, SPRING_LOCAL_PORT=8085, FRONTEND_PORT=8082).
+- Preenchemos o docker-compose.yml com os serviços db, backend e frontend,
+  rede metas_net e volume metas_postgres_data.
+- Validamos a sintaxe com `docker compose config` e subimos o banco isolado
+  com `docker compose up -d db`, conferindo com `docker ps` que metas_db
+  ficou saudável na porta 127.0.0.1:5433 sem afetar os containers da oficina.
+  
+ Passo 6: Gerar e organizar o Backend Spring Boot (Java 21 + DDD)
+O que fizemos:
+- Geramos o projeto pelo Spring Initializr (start.spring.io) com:
+  * Build: Maven | Linguagem: Java 21 | Empacotamento: Jar
+  * Spring Boot: 4.2.1
+  * Group: br.com.metas | Artifact: backend | Package: br.com.metas.familia
+  * Dependências: Spring Web, Spring Security, Spring Data JPA,
+    PostgreSQL Driver, Validation, Flyway Migration e Lombok.
+  * Adicionamos no pom.xml o SpringDoc OpenAPI (Swagger UI) e o JJWT
+    para autenticação com JWT em cookie HttpOnly.
+- Extraímos o backend.zip dentro de ~/metas_familia_project/backend e
+  corrigimos a subpasta duplicada (backend/backend) para que pom.xml e src/
+  ficassem direto em ~/metas_familia_project/backend.
+- Abrimos a pasta ~/metas_familia_project/backend no IntelliJ IDEA.
+- Estrutura planejada (ainda em criação):
+  * application.yml em src/main/resources/ (PostgreSQL metas_db, JWT/cookie, CORS)
+  * Migrations Flyway em src/main/resources/db/migration/
+  * Swagger / OpenAPI em shared/config/ e rotas liberadas no shared/security/
+  * Pacotes DDD em src/main/java/br/com/metas/familia/:
+    - shared/   (config, security)
+    - identity/ (domain, application, infrastructure, interfaces)
+    - goal/     (domain, application, infrastructure, interfaces)
