@@ -3,12 +3,15 @@ import { useAuth } from '../context/AuthContext'
 
 export function AuthPage() {
   const { login, cadastro } = useAuth()
-  const [modo, setModo] = useState('login')
+  const [modo, setModo] = useState(() =>
+    sessionStorage.getItem('convite_token_pendente') ? 'cadastro' : 'login'
+  )
   const [identificador, setIdentificador] = useState('')
   const [senha, setSenha] = useState('')
   const [nome, setNome] = useState('')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
+  const [telefone, setTelefone] = useState('')
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -27,6 +30,7 @@ export function AuthPage() {
           nome: nome.trim(),
           username: username.trim(),
           email: email.trim(),
+          telefone: telefone.trim(),
           senha,
         })
         setSucesso('Cadastro realizado com sucesso! Faça login para continuar.')
@@ -119,6 +123,18 @@ export function AuthPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="seu@email.com"
+                  required
+                  style={styles.input}
+                />
+              </div>
+
+              <div style={styles.field}>
+                <label style={styles.label}>Telefone (WhatsApp)</label>
+                <input
+                  type="tel"
+                  value={telefone}
+                  onChange={(e) => setTelefone(e.target.value)}
+                  placeholder="ex: (15) 99999-9999"
                   required
                   style={styles.input}
                 />

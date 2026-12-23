@@ -13,9 +13,14 @@ import java.util.UUID;
 public class CancelarMetaService {
 
     private final MetaRepository metaRepository;
+    private final ConsultarMetaService consultarMetaService;
 
-    public CancelarMetaService(MetaRepository metaRepository) {
+    public CancelarMetaService(
+            MetaRepository metaRepository,
+            ConsultarMetaService consultarMetaService
+    ) {
         this.metaRepository = metaRepository;
+        this.consultarMetaService = consultarMetaService;
     }
 
     @Transactional
@@ -23,6 +28,7 @@ public class CancelarMetaService {
         Meta meta = metaRepository.buscarPorIdEParticipante(metaId, usuarioId)
                 .orElseThrow(() -> new MetaNaoEncontradaException("Meta não encontrada."));
         meta.cancelar();
-        return MetaDetalheDto.de(metaRepository.salvar(meta));
+        Meta salva = metaRepository.salvar(meta);
+        return consultarMetaService.buscarPorId(salva.getId(), usuarioId);
     }
 }

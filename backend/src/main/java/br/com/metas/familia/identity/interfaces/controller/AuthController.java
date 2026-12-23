@@ -63,6 +63,7 @@ public class AuthController {
                 request.nome(),
                 request.username(),
                 request.email(),
+                request.telefone(),
                 request.senha()
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(usuario);

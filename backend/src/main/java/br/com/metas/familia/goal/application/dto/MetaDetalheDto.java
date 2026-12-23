@@ -2,7 +2,7 @@ package br.com.metas.familia.goal.application.dto;
 
 import br.com.metas.familia.goal.domain.model.LinhaMeta;
 import br.com.metas.familia.goal.domain.model.Meta;
-import br.com.metas.familia.goal.domain.model.StatusMeta;
+import br.com.metas.familia.goal.domain.model.enums.StatusMeta;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -16,6 +16,7 @@ public record MetaDetalheDto(
         BigDecimal valorAlvo,
         String chavePix,
         UUID donoId,
+        String donoNome,
         BigDecimal valorAcumulado,
         BigDecimal percentualConcluido,
         int totalLinhas,
@@ -25,17 +26,17 @@ public record MetaDetalheDto(
         List<ParticipanteMetaDto> participantes,
         List<LinhaMetaDto> linhas
 ) {
-    public static MetaDetalheDto de(Meta meta) {
+    public static MetaDetalheDto de(
+            Meta meta,
+            String donoNome,
+            List<ParticipanteMetaDto> participantesDto
+    ) {
         BigDecimal alvo = meta.getValorAlvo().valor();
         BigDecimal acumulado = meta.getValorAcumulado();
         BigDecimal percentual = alvo.compareTo(BigDecimal.ZERO) > 0
                 ? acumulado.multiply(BigDecimal.valueOf(100)).divide(alvo, 2, RoundingMode.HALF_EVEN)
                 : BigDecimal.ZERO;
         long confirmadas = meta.getLinhas().stream().filter(LinhaMeta::isConfirmada).count();
-
-        List<ParticipanteMetaDto> participantesDto = meta.getParticipantes().stream()
-                .map(ParticipanteMetaDto::de)
-                .toList();
 
         List<LinhaMetaDto> linhasDto = meta.getLinhas().stream()
                 .map(LinhaMetaDto::de)
@@ -47,6 +48,7 @@ public record MetaDetalheDto(
                 alvo,
                 meta.getChavePix(),
                 meta.getDonoId(),
+                donoNome,
                 acumulado,
                 percentual,
                 linhasDto.size(),

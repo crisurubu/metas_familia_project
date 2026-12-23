@@ -1,5 +1,6 @@
 package br.com.metas.familia.goal.domain.model;
 
+import br.com.metas.familia.goal.domain.model.enums.PapelParticipante;
 import br.com.metas.familia.shared.domain.exception.DominioException;
 
 import java.time.Instant;

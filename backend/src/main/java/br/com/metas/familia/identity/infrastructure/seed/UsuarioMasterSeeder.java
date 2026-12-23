@@ -3,6 +3,7 @@ package br.com.metas.familia.identity.infrastructure.seed;
 import br.com.metas.familia.identity.domain.model.Usuario;
 import br.com.metas.familia.identity.domain.repository.UsuarioRepository;
 import br.com.metas.familia.identity.domain.valueobject.Email;
+import br.com.metas.familia.identity.domain.valueobject.Telefone;
 import br.com.metas.familia.identity.domain.valueobject.Username;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +26,7 @@ public class UsuarioMasterSeeder implements ApplicationRunner {
     private final String nome;
     private final String username;
     private final String email;
+    private final String telefone;
     private final String senha;
 
     public UsuarioMasterSeeder(
@@ -33,6 +35,7 @@ public class UsuarioMasterSeeder implements ApplicationRunner {
             @Value("${app.seed.master.nome:Cristiano Master}") String nome,
             @Value("${app.seed.master.username:admin}") String username,
             @Value("${app.seed.master.email:admin@metas.local}") String email,
+            @Value("${app.seed.master.telefone:15999999999}") String telefone,
             @Value("${app.seed.master.senha:}") String senha
     ) {
         this.usuarioRepository = usuarioRepository;
@@ -40,6 +43,7 @@ public class UsuarioMasterSeeder implements ApplicationRunner {
         this.nome = nome;
         this.username = username;
         this.email = email;
+        this.telefone = telefone;
         this.senha = senha;
     }
 
@@ -53,14 +57,23 @@ public class UsuarioMasterSeeder implements ApplicationRunner {
 
         Email emailVo = new Email(email);
         Username usernameVo = new Username(username);
+        Telefone telefoneVo = new Telefone(telefone);
 
-        if (usuarioRepository.existePorEmail(emailVo) || usuarioRepository.existePorUsername(usernameVo)) {
+        if (usuarioRepository.existePorEmail(emailVo)
+                || usuarioRepository.existePorUsername(usernameVo)
+                || usuarioRepository.existePorTelefone(telefoneVo)) {
             log.info("evento=SEED_USUARIO_MASTER status=IGNORADO motivo=JA_EXISTE");
             return;
         }
 
         String senhaHash = passwordEncoder.encode(senha);
-        Usuario master = Usuario.criarNovo(nome, usernameVo.valor(), emailVo.valor(), senhaHash);
+        Usuario master = Usuario.criarNovo(
+                nome,
+                usernameVo.valor(),
+                emailVo.valor(),
+                telefoneVo.getValor(),
+                senhaHash
+        );
         usuarioRepository.salvar(master);
 
         log.info("evento=SEED_USUARIO_MASTER status=CRIADO username={}", master.getUsername().valor());

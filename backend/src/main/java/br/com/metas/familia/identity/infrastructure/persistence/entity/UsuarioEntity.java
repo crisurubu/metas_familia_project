@@ -36,6 +36,9 @@ public class UsuarioEntity {
     @Column(name = "email", nullable = false, unique = true, length = 160)
     private String email;
 
+    @Column(name = "telefone", nullable = false, unique = true, length = 20)
+    private String telefone;
+
     @Column(name = "senha_hash", nullable = false, length = 255)
     private String senhaHash;
 

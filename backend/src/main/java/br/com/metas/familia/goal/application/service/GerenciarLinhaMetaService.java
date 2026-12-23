@@ -16,13 +16,16 @@ public class GerenciarLinhaMetaService {
 
     private final MetaRepository metaRepository;
     private final RegistroAuditoriaRepository auditoriaRepository;
+    private final ConsultarMetaService consultarMetaService;
 
     public GerenciarLinhaMetaService(
             MetaRepository metaRepository,
-            RegistroAuditoriaRepository auditoriaRepository
+            RegistroAuditoriaRepository auditoriaRepository,
+            ConsultarMetaService consultarMetaService
     ) {
         this.metaRepository = metaRepository;
         this.auditoriaRepository = auditoriaRepository;
+        this.consultarMetaService = consultarMetaService;
     }
 
     @Transactional
@@ -32,7 +35,7 @@ public class GerenciarLinhaMetaService {
         RegistroAuditoria registro = meta.confirmarDeposito(numeroLinha, usuarioId);
         Meta salva = metaRepository.salvar(meta);
         auditoriaRepository.salvar(registro);
-        return MetaDetalheDto.de(salva);
+        return consultarMetaService.buscarPorId(salva.getId(), usuarioId);
     }
 
     @Transactional
@@ -42,6 +45,6 @@ public class GerenciarLinhaMetaService {
         RegistroAuditoria registro = meta.desfazerDeposito(numeroLinha, usuarioId);
         Meta salva = metaRepository.salvar(meta);
         auditoriaRepository.salvar(registro);
-        return MetaDetalheDto.de(salva);
+        return consultarMetaService.buscarPorId(salva.getId(), usuarioId);
     }
 }

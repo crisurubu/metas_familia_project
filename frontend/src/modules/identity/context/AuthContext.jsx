@@ -28,8 +28,8 @@ export function AuthProvider({ children }) {
     return data
   }
 
-  async function cadastro({ nome, username, email, senha }) {
-    const data = await authApi.cadastro({ nome, username, email, senha })
+  async function cadastro({ nome, username, email, telefone, senha }) {
+    const data = await authApi.cadastro({ nome, username, email, telefone, senha })
     return data
   }
 

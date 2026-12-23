@@ -12,9 +12,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class CriarMetaService {
 
     private final MetaRepository metaRepository;
+    private final ConsultarMetaService consultarMetaService;
 
-    public CriarMetaService(MetaRepository metaRepository) {
+    public CriarMetaService(
+            MetaRepository metaRepository,
+            ConsultarMetaService consultarMetaService
+    ) {
         this.metaRepository = metaRepository;
+        this.consultarMetaService = consultarMetaService;
     }
 
     @Transactional
@@ -27,6 +32,6 @@ public class CriarMetaService {
         );
 
         Meta salva = metaRepository.salvar(meta);
-        return MetaDetalheDto.de(salva);
+        return consultarMetaService.buscarPorId(salva.getId(), command.donoId());
     }
 }

@@ -8,6 +8,7 @@ CREATE TABLE usuarios (
                           nome VARCHAR(120) NOT NULL,
                           username VARCHAR(60) NOT NULL UNIQUE,
                           email VARCHAR(160) NOT NULL UNIQUE,
+                          telefone VARCHAR(20) NOT NULL UNIQUE,
                           senha_hash VARCHAR(255) NOT NULL,
                           status VARCHAR(20) NOT NULL DEFAULT 'ATIVO', -- 'ATIVO' ou 'INATIVO'
                           criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()

@@ -5,4 +5,5 @@ import java.util.UUID;
 
 public interface BuscarParticipantePort {
     Optional<UUID> buscarIdPorIdentificador(String identificador);
+    Optional<String> buscarNomePorId(UUID id);
 }

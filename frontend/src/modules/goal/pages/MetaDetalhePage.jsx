@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { metaApi } from '../api/metaApi'
 import { TabelaProgressiva } from '../components/TabelaProgressiva'
+import { parceiroApi } from '../../partnership/api/parceiroApi'
+import { conviteApi } from '../../partnership/api/conviteApi'
 import { formatarMoeda, formatarPercentual } from '../../../shared/utils/formatadores'
 
 export function MetaDetalhePage({ metaId, onVoltar }) {
@@ -10,18 +12,29 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
   const [processandoNumero, setProcessandoNumero] = useState(null)
   const [cancelando, setCancelando] = useState(false)
 
-  // Estados para adicionar participante
+  // Estados para adicionar participante (fluxo existente mantido)
   const [identificador, setIdentificador] = useState('')
   const [adicionando, setAdicionando] = useState(false)
   const [erroParticipante, setErroParticipante] = useState('')
   const [sucessoParticipante, setSucessoParticipante] = useState('')
 
+  // Estados para parceiros aceitos e convite via WhatsApp (novo)
+  const [parceiros, setParceiros] = useState([])
+  const [adicionandoParceiroId, setAdicionandoParceiroId] = useState(null)
+  const [telefoneConvite, setTelefoneConvite] = useState('')
+  const [gerandoConvite, setGerandoConvite] = useState(false)
+  const [ultimoLinkConvite, setUltimoLinkConvite] = useState('')
+
   const carregarMeta = useCallback(async () => {
     setCarregando(true)
     setErro('')
     try {
-      const data = await metaApi.buscarPorId(metaId)
-      setMeta(data)
+      const [dataMeta, dataParceiros] = await Promise.all([
+        metaApi.buscarPorId(metaId),
+        parceiroApi.listarAceitos().catch(() => []),
+      ])
+      setMeta(dataMeta)
+      setParceiros(Array.isArray(dataParceiros) ? dataParceiros : [])
     } catch (err) {
       setErro(err.message || 'Erro ao carregar detalhes da meta.')
     } finally {
@@ -71,6 +84,72 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
     }
   }
 
+  async function handleAdicionarParceiroRapido(parceiro) {
+    setErroParticipante('')
+    setSucessoParticipante('')
+
+    const idOuIdentificador = parceiro.username || parceiro.email
+    if (!idOuIdentificador) {
+      setErroParticipante('Não foi possível identificar este parceiro.')
+      return
+    }
+
+    setAdicionandoParceiroId(parceiro.id)
+    try {
+      const atualizada = await metaApi.adicionarParticipante(metaId, idOuIdentificador)
+      setMeta(atualizada)
+      setSucessoParticipante(`${parceiro.nome || parceiro.username} adicionado(a) à meta!`)
+    } catch (err) {
+      setErroParticipante(err.message || 'Erro ao adicionar parceiro na meta.')
+    } finally {
+      setAdicionandoParceiroId(null)
+    }
+  }
+
+  async function handleConvidarWhatsapp(event) {
+    event.preventDefault()
+    setErroParticipante('')
+    setSucessoParticipante('')
+    setUltimoLinkConvite('')
+
+    if (!telefoneConvite.trim()) {
+      setErroParticipante('Informe o número do WhatsApp para gerar o convite desta meta.')
+      return
+    }
+
+    setGerandoConvite(true)
+    try {
+      const convite = await conviteApi.criar({
+        telefoneDestino: telefoneConvite.trim(),
+        metaId,
+      })
+
+      const link = `${window.location.origin}/convite/${convite.token}`
+      setUltimoLinkConvite(link)
+      setTelefoneConvite('')
+      setSucessoParticipante('Convite para esta meta gerado com sucesso!')
+
+      const mensagem = encodeURIComponent(
+        `Olá! Te convidei para participar da meta "${meta.titulo}" no Metas Família. Acesse o link para aceitar: ${link}`
+      )
+      const numeroLimpo = (convite.telefoneDestino || telefoneConvite).replace(/\D/g, '')
+      window.open(`https://wa.me/${numeroLimpo}?text=${mensagem}`, '_blank')
+    } catch (err) {
+      setErroParticipante(err.message || 'Erro ao gerar convite via WhatsApp.')
+    } finally {
+      setGerandoConvite(false)
+    }
+  }
+
+  async function handleCopiarLink() {
+    try {
+      await navigator.clipboard.writeText(ultimoLinkConvite)
+      setSucessoParticipante('Link do convite copiado!')
+    } catch {
+      setErroParticipante('Não foi possível copiar o link automaticamente.')
+    }
+  }
+
   async function handleCancelarMeta() {
     if (!window.confirm('Tem certeza que deseja cancelar esta meta?')) {
       return
@@ -112,6 +191,22 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
 
   const percentual = Math.min(100, Number(meta.percentualConcluido || 0))
   const participantes = meta.participantes || []
+
+  // Filtra parceiros aceitos que ainda não estão na meta
+  const idsNaMeta = new Set(
+    participantes
+      .flatMap((p) => [p.id, p.usuarioId, p.username, p.email])
+      .filter(Boolean)
+  )
+  const parceirosDisponiveis = parceiros
+    .map((item) => item.parceiro)
+    .filter(
+      (p) =>
+        p &&
+        !idsNaMeta.has(p.id) &&
+        !idsNaMeta.has(p.username) &&
+        !idsNaMeta.has(p.email)
+    )
 
   return (
     <div style={styles.page}>
@@ -187,23 +282,82 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
           )}
 
           {meta.status !== 'CANCELADA' && (
-            <form onSubmit={handleAdicionarParticipante} style={styles.participanteForm}>
-              <input
-                type="text"
-                value={identificador}
-                onChange={(e) => setIdentificador(e.target.value)}
-                placeholder="Username ou e-mail do familiar"
-                disabled={adicionando}
-                style={styles.input}
-              />
-              <button
-                type="submit"
-                disabled={adicionando}
-                style={styles.addBtn}
-              >
-                {adicionando ? 'Adicionando...' : '+ Adicionar'}
-              </button>
-            </form>
+            <>
+              <form onSubmit={handleAdicionarParticipante} style={styles.participanteForm}>
+                <input
+                  type="text"
+                  value={identificador}
+                  onChange={(e) => setIdentificador(e.target.value)}
+                  placeholder="Username ou e-mail do familiar"
+                  disabled={adicionando}
+                  style={styles.input}
+                />
+                <button
+                  type="submit"
+                  disabled={adicionando}
+                  style={styles.addBtn}
+                >
+                  {adicionando ? 'Adicionando...' : '+ Adicionar'}
+                </button>
+              </form>
+
+              {/* Parceiros aceitos com adição em 1 clique */}
+              {parceirosDisponiveis.length > 0 && (
+                <div style={styles.subSection}>
+                  <span style={styles.subLabel}>Adicionar parceiro com 1 clique:</span>
+                  <div style={styles.parceirosChips}>
+                    {parceirosDisponiveis.map((parceiro) => (
+                      <button
+                        key={parceiro.id}
+                        type="button"
+                        disabled={adicionandoParceiroId === parceiro.id}
+                        onClick={() => handleAdicionarParceiroRapido(parceiro)}
+                        style={styles.parceiroChipBtn}
+                      >
+                        {adicionandoParceiroId === parceiro.id
+                          ? 'Adicionando...'
+                          : `+ ${parceiro.nome || parceiro.username}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Convidar via WhatsApp vinculado a esta meta */}
+              <div style={styles.subSection}>
+                <span style={styles.subLabel}>Convidar para esta meta via WhatsApp:</span>
+                <form onSubmit={handleConvidarWhatsapp} style={styles.participanteForm}>
+                  <input
+                    type="tel"
+                    value={telefoneConvite}
+                    onChange={(e) => setTelefoneConvite(e.target.value)}
+                    placeholder="WhatsApp (ex: 15999999999)"
+                    disabled={gerandoConvite}
+                    style={styles.input}
+                  />
+                  <button
+                    type="submit"
+                    disabled={gerandoConvite}
+                    style={styles.whatsappBtn}
+                  >
+                    {gerandoConvite ? 'Gerando...' : 'Convidar via WhatsApp'}
+                  </button>
+                </form>
+
+                {ultimoLinkConvite && (
+                  <div style={styles.linkBox}>
+                    <span style={styles.linkText}>{ultimoLinkConvite}</span>
+                    <button
+                      type="button"
+                      onClick={handleCopiarLink}
+                      style={styles.copyBtn}
+                    >
+                      Copiar link
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
           )}
 
           {erroParticipante && <div style={styles.msgErro}>{erroParticipante}</div>}
@@ -220,6 +374,7 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
             statusMeta={meta.status}
             processandoNumero={processandoNumero}
             onAlternarLinha={handleAlternarLinha}
+            chavePix={meta.chavePix}
           />
         </section>
       </div>
@@ -367,6 +522,32 @@ const styles = {
     gap: '0.75rem',
     flexWrap: 'wrap',
   },
+  subSection: {
+    marginTop: '1rem',
+    paddingTop: '1rem',
+    borderTop: '1px solid #334155',
+  },
+  subLabel: {
+    display: 'block',
+    color: '#94a3b8',
+    fontSize: '0.82rem',
+    marginBottom: '0.55rem',
+  },
+  parceirosChips: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '0.5rem',
+  },
+  parceiroChipBtn: {
+    padding: '0.45rem 0.8rem',
+    borderRadius: '999px',
+    border: '1px solid #10b981',
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    color: '#6ee7b7',
+    fontSize: '0.84rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
   input: {
     flex: '1 1 240px',
     padding: '0.65rem 0.85rem',
@@ -386,6 +567,43 @@ const styles = {
     cursor: 'pointer',
     fontWeight: 700,
     fontSize: '0.9rem',
+  },
+  whatsappBtn: {
+    padding: '0.65rem 1.15rem',
+    borderRadius: '8px',
+    border: 'none',
+    backgroundColor: '#22c55e',
+    color: '#052e16',
+    cursor: 'pointer',
+    fontWeight: 700,
+    fontSize: '0.9rem',
+  },
+  linkBox: {
+    marginTop: '0.75rem',
+    padding: '0.6rem 0.85rem',
+    borderRadius: '8px',
+    backgroundColor: '#0f172a',
+    border: '1px solid #475569',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '0.75rem',
+    flexWrap: 'wrap',
+  },
+  linkText: {
+    color: '#6ee7b7',
+    fontSize: '0.82rem',
+    wordBreak: 'break-all',
+  },
+  copyBtn: {
+    padding: '0.35rem 0.7rem',
+    borderRadius: '6px',
+    border: '1px solid #475569',
+    backgroundColor: '#1e293b',
+    color: '#e2e8f0',
+    fontSize: '0.8rem',
+    fontWeight: 600,
+    cursor: 'pointer',
   },
   msgErro: {
     marginTop: '0.65rem',

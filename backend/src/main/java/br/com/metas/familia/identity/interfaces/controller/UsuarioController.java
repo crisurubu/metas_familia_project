@@ -24,7 +24,7 @@ public class UsuarioController {
     }
 
     @GetMapping("/buscar")
-    @Operation(summary = "Buscar usuários ativos por nome, username ou e-mail")
+    @Operation(summary = "Buscar usuários ativos por nome, username, e-mail ou telefone")
     public ResponseEntity<List<UsuarioPublicoDto>> buscar(@RequestParam("termo") String termo) {
         return ResponseEntity.ok(consultarUsuarioPort.buscarPorTermo(termo));
     }

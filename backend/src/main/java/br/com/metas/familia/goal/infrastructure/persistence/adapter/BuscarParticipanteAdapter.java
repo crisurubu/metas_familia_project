@@ -21,4 +21,12 @@ public class BuscarParticipanteAdapter implements BuscarParticipantePort {
         return consultarUsuarioPort.buscarPorUsernameOuEmail(identificador)
                 .map(usuario -> usuario.id());
     }
+
+    @Override
+    public Optional<String> buscarNomePorId(UUID id) {
+        return consultarUsuarioPort.buscarPorId(id)
+                .map(usuario -> usuario.nome() != null && !usuario.nome().isBlank()
+                        ? usuario.nome()
+                        : usuario.username());
+    }
 }

@@ -1,6 +1,6 @@
 package br.com.metas.familia.goal.infrastructure.persistence.entity;
 
-import br.com.metas.familia.goal.domain.model.StatusMeta;
+import br.com.metas.familia.goal.domain.model.enums.StatusMeta;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

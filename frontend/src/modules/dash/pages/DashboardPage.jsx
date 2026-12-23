@@ -4,7 +4,7 @@ import { metaApi } from '../../goal/api/metaApi'
 import { CriarMetaModal } from '../../goal/components/CriarMetaModal'
 import { MetaCard } from '../components/MetaCard'
 
-export function DashboardPage({ onSelecionarMeta }) {
+export function DashboardPage({ onSelecionarMeta, onAbrirParceiros }) {
   const { usuario, logout } = useAuth()
   const [metas, setMetas] = useState([])
   const [carregando, setCarregando] = useState(true)
@@ -45,6 +45,9 @@ export function DashboardPage({ onSelecionarMeta }) {
         </div>
 
         <div style={styles.headerActions}>
+          <button type="button" onClick={onAbrirParceiros} style={styles.partnersBtn}>
+            Parceiros
+          </button>
           <button type="button" onClick={() => setModalAberto(true)} style={styles.newBtn}>
             + Nova Meta
           </button>
@@ -115,6 +118,17 @@ const styles = {
   headerActions: {
     display: 'flex',
     gap: '0.75rem',
+    flexWrap: 'wrap',
+  },
+  partnersBtn: {
+    padding: '0.6rem 1rem',
+    borderRadius: '8px',
+    border: '1px solid #10b981',
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    color: '#6ee7b7',
+    fontWeight: 600,
+    fontSize: '0.9rem',
+    cursor: 'pointer',
   },
   newBtn: {
     padding: '0.6rem 1.1rem',

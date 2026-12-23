@@ -5,6 +5,7 @@ import br.com.metas.familia.identity.domain.exception.UsuarioJaExisteException;
 import br.com.metas.familia.identity.domain.model.Usuario;
 import br.com.metas.familia.identity.domain.repository.UsuarioRepository;
 import br.com.metas.familia.identity.domain.valueobject.Email;
+import br.com.metas.familia.identity.domain.valueobject.Telefone;
 import br.com.metas.familia.identity.domain.valueobject.Username;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,9 +26,16 @@ public class CadastrarUsuarioService {
     }
 
     @Transactional
-    public UsuarioPublicoDto executar(String nome, String username, String email, String senhaPura) {
+    public UsuarioPublicoDto executar(
+            String nome,
+            String username,
+            String email,
+            String telefone,
+            String senhaPura
+    ) {
         Email emailVo = new Email(email);
         Username usernameVo = new Username(username);
+        Telefone telefoneVo = new Telefone(telefone);
 
         if (usuarioRepository.existePorEmail(emailVo)) {
             throw new UsuarioJaExisteException("Já existe um usuário cadastrado com este e-mail.");
@@ -35,9 +43,18 @@ public class CadastrarUsuarioService {
         if (usuarioRepository.existePorUsername(usernameVo)) {
             throw new UsuarioJaExisteException("Já existe um usuário cadastrado com este username.");
         }
+        if (usuarioRepository.existePorTelefone(telefoneVo)) {
+            throw new UsuarioJaExisteException("Já existe um usuário cadastrado com este telefone.");
+        }
 
         String senhaHash = passwordEncoder.encode(senhaPura);
-        Usuario novoUsuario = Usuario.criarNovo(nome, usernameVo.valor(), emailVo.valor(), senhaHash);
+        Usuario novoUsuario = Usuario.criarNovo(
+                nome,
+                usernameVo.valor(),
+                emailVo.valor(),
+                telefoneVo.getValor(),
+                senhaHash
+        );
         Usuario salvo = usuarioRepository.salvar(novoUsuario);
 
         return new UsuarioPublicoDto(

@@ -1,6 +1,6 @@
 package br.com.metas.familia.goal.infrastructure.persistence.entity;
 
-import br.com.metas.familia.goal.domain.model.AcaoAuditoria;
+import br.com.metas.familia.goal.domain.model.enums.AcaoAuditoria;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

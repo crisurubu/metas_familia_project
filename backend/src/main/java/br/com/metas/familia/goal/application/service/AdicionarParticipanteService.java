@@ -43,4 +43,17 @@ public class AdicionarParticipanteService {
 
         return consultarMetaService.buscarPorId(metaId, solicitanteId);
     }
+
+    @Transactional
+    public void executarPorId(UUID metaId, UUID solicitanteId, UUID participanteId) {
+        Meta meta = metaRepository.buscarPorId(metaId)
+                .orElseThrow(() -> new IllegalArgumentException("Meta não encontrada."));
+
+        if (!meta.getDonoId().equals(solicitanteId)) {
+            throw new IllegalStateException("Apenas o dono da meta pode adicionar participantes.");
+        }
+
+        meta.adicionarParticipante(participanteId);
+        metaRepository.salvar(meta);
+    }
 }

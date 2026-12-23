@@ -3,10 +3,11 @@ package br.com.metas.familia.identity.infrastructure.persistence.adapter;
 import br.com.metas.familia.identity.domain.model.Usuario;
 import br.com.metas.familia.identity.domain.repository.UsuarioRepository;
 import br.com.metas.familia.identity.domain.valueobject.Email;
+import br.com.metas.familia.identity.domain.valueobject.Telefone;
 import br.com.metas.familia.identity.domain.valueobject.Username;
 import br.com.metas.familia.identity.infrastructure.persistence.entity.UsuarioEntity;
-import br.com.metas.familia.identity.infrastructure.persistence.repository.UsuarioJpaRepository;
 import br.com.metas.familia.identity.infrastructure.persistence.mapper.UsuarioMapper;
+import br.com.metas.familia.identity.infrastructure.persistence.repository.UsuarioJpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -45,6 +46,11 @@ public class UsuarioRepositoryAdapter implements UsuarioRepository {
     }
 
     @Override
+    public Optional<Usuario> buscarPorTelefone(Telefone telefone) {
+        return jpaRepository.findByTelefone(telefone.getValor()).map(UsuarioMapper::toDomain);
+    }
+
+    @Override
     public List<Usuario> buscarPorTermo(String termo) {
         return jpaRepository.buscarPorTermo(termo)
                 .stream()
@@ -60,5 +66,10 @@ public class UsuarioRepositoryAdapter implements UsuarioRepository {
     @Override
     public boolean existePorUsername(Username username) {
         return jpaRepository.existsByUsername(username.valor());
+    }
+
+    @Override
+    public boolean existePorTelefone(Telefone telefone) {
+        return jpaRepository.existsByTelefone(telefone.getValor());
     }
 }

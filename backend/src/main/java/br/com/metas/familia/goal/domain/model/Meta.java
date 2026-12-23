@@ -2,6 +2,7 @@ package br.com.metas.familia.goal.domain.model;
 
 import br.com.metas.familia.goal.domain.exception.MetaInativaException;
 import br.com.metas.familia.goal.domain.exception.ParcelaNaoEncontradaException;
+import br.com.metas.familia.goal.domain.model.enums.StatusMeta;
 import br.com.metas.familia.goal.domain.valueobject.ValorMonetario;
 import br.com.metas.familia.shared.domain.exception.DominioException;
 

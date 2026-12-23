@@ -1,5 +1,6 @@
 package br.com.metas.familia.goal.domain.model;
 
+import br.com.metas.familia.goal.domain.model.enums.AcaoAuditoria;
 import br.com.metas.familia.goal.domain.valueobject.ValorMonetario;
 import br.com.metas.familia.shared.domain.exception.DominioException;
 

@@ -15,15 +15,20 @@ public interface UsuarioJpaRepository extends JpaRepository<UsuarioEntity, UUID>
 
     Optional<UsuarioEntity> findByUsername(String username);
 
+    Optional<UsuarioEntity> findByTelefone(String telefone);
+
     boolean existsByEmail(String email);
 
     boolean existsByUsername(String username);
+
+    boolean existsByTelefone(String telefone);
 
     @Query("""
             SELECT u FROM UsuarioEntity u
             WHERE LOWER(u.nome) LIKE LOWER(CONCAT('%', :termo, '%'))
                OR LOWER(u.username) LIKE LOWER(CONCAT('%', :termo, '%'))
                OR LOWER(u.email) LIKE LOWER(CONCAT('%', :termo, '%'))
+               OR u.telefone LIKE CONCAT('%', :termo, '%')
             """)
     List<UsuarioEntity> buscarPorTermo(@Param("termo") String termo);
 }
