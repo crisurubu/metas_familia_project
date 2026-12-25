@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { formatarMoeda } from '../../../shared/utils/formatadores'
 
+function obterPrimeiroNome(nomeCompleto) {
+  if (!nomeCompleto) return ''
+  return nomeCompleto.trim().split(/\s+/)[0]
+}
+
 export function TabelaProgressiva({
   linhas,
   statusMeta,
@@ -41,6 +46,11 @@ export function TabelaProgressiva({
         {linhas.map((linha) => {
           const confirmada = Boolean(linha.confirmada)
           const carregando = processandoNumero === linha.numero
+          const autorNome =
+            linha.depositadoPorNome ||
+            linha.confirmadoPorNome ||
+            linha.depositadoPor ||
+            ''
 
           return (
             <button
@@ -55,7 +65,9 @@ export function TabelaProgressiva({
               }}
               title={
                 confirmada
-                  ? `Linha ${linha.numero} confirmada — clique para desfazer`
+                  ? `Linha ${linha.numero} confirmada${
+                      autorNome ? ` por ${autorNome}` : ''
+                    } — clique para desfazer`
                   : `Linha ${linha.numero} — clique para confirmar depósito`
               }
             >
@@ -66,6 +78,11 @@ export function TabelaProgressiva({
               <span style={styles.acumulado}>
                 Acum.: {formatarMoeda(linha.valorAcumuladoTeorico)}
               </span>
+              {confirmada && autorNome && (
+                <span style={styles.autor}>
+                  Por: {obterPrimeiroNome(autorNome)}
+                </span>
+              )}
             </button>
           )
         })}
@@ -87,6 +104,16 @@ export function TabelaProgressiva({
               <strong style={styles.modalValor}>
                 {formatarMoeda(linhaSelecionada.valorDeposito)}
               </strong>
+              {linhaSelecionada.confirmada &&
+              (linhaSelecionada.depositadoPorNome ||
+                linhaSelecionada.confirmadoPorNome ||
+                linhaSelecionada.depositadoPor)
+                ? ` (confirmado por ${
+                    linhaSelecionada.depositadoPorNome ||
+                    linhaSelecionada.confirmadoPorNome ||
+                    linhaSelecionada.depositadoPor
+                  })`
+                : ''}
               ?
             </p>
 
@@ -174,6 +201,19 @@ const styles = {
   acumulado: {
     fontSize: '0.7rem',
     color: '#94a3b8',
+  },
+  autor: {
+    marginTop: '0.15rem',
+    fontSize: '0.68rem',
+    fontWeight: 600,
+    color: '#a7f3d0',
+    backgroundColor: 'rgba(16, 185, 129, 0.18)',
+    padding: '0.12rem 0.45rem',
+    borderRadius: '999px',
+    maxWidth: '100%',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
   overlay: {
     position: 'fixed',

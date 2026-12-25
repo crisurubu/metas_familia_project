@@ -45,6 +45,7 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/cadastro",
                                 "/api/auth/logout",
+                                "/ws/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ToastProvider } from './shared/context/ToastContext'
 import { AuthProvider, useAuth } from './modules/identity/context/AuthContext'
 import { AuthPage } from './modules/identity/pages/AuthPage'
 import { DashboardPage } from './modules/dash/pages/DashboardPage'
@@ -89,9 +90,11 @@ function AppContent() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </ToastProvider>
   )
 }
 

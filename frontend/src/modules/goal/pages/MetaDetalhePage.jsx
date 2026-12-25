@@ -1,24 +1,33 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Client } from '@stomp/stompjs'
+import { useToast } from '../../../shared/context/ToastContext'
 import { metaApi } from '../api/metaApi'
 import { TabelaProgressiva } from '../components/TabelaProgressiva'
 import { parceiroApi } from '../../partnership/api/parceiroApi'
 import { conviteApi } from '../../partnership/api/conviteApi'
 import { formatarMoeda, formatarPercentual } from '../../../shared/utils/formatadores'
 
+function obterWsUrl() {
+  const apiBase = import.meta.env.VITE_API_URL || window.location.origin
+  const baseLimpa = apiBase.replace(/\/api\/?$/, '').replace(/\/+$/, '')
+  return baseLimpa.replace(/^http/, 'ws') + '/ws'
+}
+
 export function MetaDetalhePage({ metaId, onVoltar }) {
+  const toast = useToast()
+
   const [meta, setMeta] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [processandoNumero, setProcessandoNumero] = useState(null)
   const [cancelando, setCancelando] = useState(false)
 
-  // Estados para adicionar participante (fluxo existente mantido)
+  // Estados para adicionar participante
   const [identificador, setIdentificador] = useState('')
   const [adicionando, setAdicionando] = useState(false)
   const [erroParticipante, setErroParticipante] = useState('')
-  const [sucessoParticipante, setSucessoParticipante] = useState('')
 
-  // Estados para parceiros aceitos e convite via WhatsApp (novo)
+  // Estados para parceiros aceitos e convite via WhatsApp
   const [parceiros, setParceiros] = useState([])
   const [adicionandoParceiroId, setAdicionandoParceiroId] = useState(null)
   const [telefoneConvite, setTelefoneConvite] = useState('')
@@ -46,6 +55,32 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
     carregarMeta()
   }, [carregarMeta])
 
+  // WebSocket STOMP para atualizar a meta em tempo real
+  useEffect(() => {
+    if (!metaId) return
+
+    const client = new Client({
+      brokerURL: obterWsUrl(),
+      reconnectDelay: 5000,
+      onConnect: () => {
+        client.subscribe(`/topic/metas/${metaId}`, (mensagem) => {
+          try {
+            const atualizada = JSON.parse(mensagem.body)
+            setMeta(atualizada)
+          } catch {
+            // ignora payload inválido
+          }
+        })
+      },
+    })
+
+    client.activate()
+
+    return () => {
+      client.deactivate()
+    }
+  }, [metaId])
+
   async function handleAlternarLinha(linha) {
     setErro('')
     setProcessandoNumero(linha.numero)
@@ -54,6 +89,12 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
         ? await metaApi.desfazerLinha(metaId, linha.numero)
         : await metaApi.confirmarLinha(metaId, linha.numero)
       setMeta(atualizada)
+
+      if (linha.confirmada) {
+        toast.aviso(`Confirmação da linha #${linha.numero} desfeita.`)
+      } else {
+        toast.sucesso(`Depósito da linha #${linha.numero} confirmado!`)
+      }
     } catch (err) {
       setErro(err.message || 'Erro ao atualizar depósito.')
     } finally {
@@ -64,7 +105,6 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
   async function handleAdicionarParticipante(event) {
     event.preventDefault()
     setErroParticipante('')
-    setSucessoParticipante('')
 
     if (!identificador.trim()) {
       setErroParticipante('Informe o username ou e-mail do familiar.')
@@ -76,7 +116,7 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
       const atualizada = await metaApi.adicionarParticipante(metaId, identificador.trim())
       setMeta(atualizada)
       setIdentificador('')
-      setSucessoParticipante('Participante adicionado com sucesso!')
+      toast.sucesso('Participante adicionado com sucesso!')
     } catch (err) {
       setErroParticipante(err.message || 'Erro ao adicionar participante.')
     } finally {
@@ -86,7 +126,6 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
 
   async function handleAdicionarParceiroRapido(parceiro) {
     setErroParticipante('')
-    setSucessoParticipante('')
 
     const idOuIdentificador = parceiro.username || parceiro.email
     if (!idOuIdentificador) {
@@ -98,7 +137,7 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
     try {
       const atualizada = await metaApi.adicionarParticipante(metaId, idOuIdentificador)
       setMeta(atualizada)
-      setSucessoParticipante(`${parceiro.nome || parceiro.username} adicionado(a) à meta!`)
+      toast.sucesso(`${parceiro.nome || parceiro.username} adicionado(a) à meta!`)
     } catch (err) {
       setErroParticipante(err.message || 'Erro ao adicionar parceiro na meta.')
     } finally {
@@ -109,7 +148,6 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
   async function handleConvidarWhatsapp(event) {
     event.preventDefault()
     setErroParticipante('')
-    setSucessoParticipante('')
     setUltimoLinkConvite('')
 
     if (!telefoneConvite.trim()) {
@@ -127,7 +165,7 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
       const link = `${window.location.origin}/convite/${convite.token}`
       setUltimoLinkConvite(link)
       setTelefoneConvite('')
-      setSucessoParticipante('Convite para esta meta gerado com sucesso!')
+      toast.sucesso('Convite para esta meta gerado com sucesso!')
 
       const mensagem = encodeURIComponent(
         `Olá! Te convidei para participar da meta "${meta.titulo}" no Metas Família. Acesse o link para aceitar: ${link}`
@@ -144,9 +182,9 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
   async function handleCopiarLink() {
     try {
       await navigator.clipboard.writeText(ultimoLinkConvite)
-      setSucessoParticipante('Link do convite copiado!')
+      toast.sucesso('Link do convite copiado!')
     } catch {
-      setErroParticipante('Não foi possível copiar o link automaticamente.')
+      toast.erro('Não foi possível copiar o link automaticamente.')
     }
   }
 
@@ -159,6 +197,7 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
     try {
       const atualizada = await metaApi.cancelar(metaId)
       setMeta(atualizada)
+      toast.aviso('Meta cancelada.')
     } catch (err) {
       setErro(err.message || 'Erro ao cancelar meta.')
     } finally {
@@ -361,7 +400,6 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
           )}
 
           {erroParticipante && <div style={styles.msgErro}>{erroParticipante}</div>}
-          {sucessoParticipante && <div style={styles.msgSucesso}>{sucessoParticipante}</div>}
         </div>
 
         <section style={styles.section}>
@@ -608,11 +646,6 @@ const styles = {
   msgErro: {
     marginTop: '0.65rem',
     color: '#fca5a5',
-    fontSize: '0.85rem',
-  },
-  msgSucesso: {
-    marginTop: '0.65rem',
-    color: '#6ee7b7',
     fontSize: '0.85rem',
   },
   section: {

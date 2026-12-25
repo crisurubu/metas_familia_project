@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useToast } from '../../../shared/context/ToastContext'
 import { authApi } from '../../identity/api/authApi'
 import { parceiroApi } from '../api/parceiroApi'
 import { conviteApi } from '../api/conviteApi'
@@ -6,6 +7,8 @@ import { conviteApi } from '../api/conviteApi'
 const baseUrl = (import.meta.env.VITE_PUBLIC_URL || window.location.origin).replace(/\/$/, '')
 
 export function ParceirosPage({ onVoltar }) {
+  const toast = useToast()
+
   const [parceiros, setParceiros] = useState([])
   const [pendentes, setPendentes] = useState([])
   const [convitesEnviados, setConvitesEnviados] = useState([])
@@ -20,7 +23,6 @@ export function ParceirosPage({ onVoltar }) {
 
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
-  const [sucesso, setSucesso] = useState('')
 
   async function carregarDados() {
     setCarregando(true)
@@ -51,12 +53,11 @@ export function ParceirosPage({ onVoltar }) {
 
     setBuscando(true)
     setErro('')
-    setSucesso('')
     try {
       const data = await authApi.buscarUsuarios(termoBusca.trim())
       setResultadosBusca(data || [])
       if (!data || data.length === 0) {
-        setErro('Nenhum usuário encontrado com esse termo.')
+        toast.aviso('Nenhum usuário encontrado com esse termo.')
       }
     } catch (err) {
       setErro(err.message || 'Erro ao buscar usuários.')
@@ -67,10 +68,9 @@ export function ParceirosPage({ onVoltar }) {
 
   async function handleSolicitarParceria(usuarioId) {
     setErro('')
-    setSucesso('')
     try {
       await parceiroApi.solicitar(usuarioId)
-      setSucesso('Solicitação de parceria enviada com sucesso!')
+      toast.sucesso('Solicitação de parceria enviada com sucesso!')
       setResultadosBusca([])
       setTermoBusca('')
       await carregarDados()
@@ -81,14 +81,13 @@ export function ParceirosPage({ onVoltar }) {
 
   async function handleResponderSolicitacao(parceriaId, aceitar) {
     setErro('')
-    setSucesso('')
     try {
       if (aceitar) {
         await parceiroApi.aceitar(parceriaId)
-        setSucesso('Parceria aceita!')
+        toast.sucesso('Parceria aceita!')
       } else {
         await parceiroApi.recusar(parceriaId)
-        setSucesso('Solicitação recusada.')
+        toast.aviso('Solicitação recusada.')
       }
       await carregarDados()
     } catch (err) {
@@ -99,7 +98,6 @@ export function ParceirosPage({ onVoltar }) {
   async function handleCriarConviteWhatsapp(event) {
     event.preventDefault()
     setErro('')
-    setSucesso('')
     setUltimoLink('')
 
     if (!telefoneConvite.trim() && !emailConvite.trim()) {
@@ -115,7 +113,7 @@ export function ParceirosPage({ onVoltar }) {
 
       const link = `${baseUrl}/convite/${convite.token}`
       setUltimoLink(link)
-      setSucesso('Convite gerado com sucesso!')
+      toast.sucesso('Convite gerado com sucesso!')
       setTelefoneConvite('')
       setEmailConvite('')
       await carregarDados()
@@ -135,9 +133,9 @@ export function ParceirosPage({ onVoltar }) {
   async function handleCopiarLink(link) {
     try {
       await navigator.clipboard.writeText(link)
-      setSucesso('Link copiado para a área de transferência!')
+      toast.sucesso('Link copiado para a área de transferência!')
     } catch {
-      setErro('Não foi possível copiar o link automaticamente.')
+      toast.erro('Não foi possível copiar o link automaticamente.')
     }
   }
 
@@ -159,7 +157,6 @@ export function ParceirosPage({ onVoltar }) {
         </div>
 
         {erro && <div style={styles.erro}>{erro}</div>}
-        {sucesso && <div style={styles.sucesso}>{sucesso}</div>}
 
         {/* Bloco 1: Buscar usuário que já tem conta */}
         <section style={styles.card}>
@@ -532,14 +529,6 @@ const styles = {
     backgroundColor: 'rgba(239, 68, 68, 0.15)',
     border: '1px solid #ef4444',
     color: '#fca5a5',
-    fontSize: '0.85rem',
-  },
-  sucesso: {
-    padding: '0.7rem 0.85rem',
-    borderRadius: '8px',
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    border: '1px solid #10b981',
-    color: '#6ee7b7',
     fontSize: '0.85rem',
   },
 }

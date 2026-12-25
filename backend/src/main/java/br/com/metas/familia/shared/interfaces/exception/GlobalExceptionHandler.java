@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -56,6 +57,16 @@ public class GlobalExceptionHandler {
         log.warn("evento=REGRA_NEGOCIO status=409 motivo={}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ErroResponse.of(HttpStatus.CONFLICT.value(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErroResponse> handleConflitoConcorrencia(ObjectOptimisticLockingFailureException ex) {
+        log.warn("evento=CONFLITO_CONCORRENCIA status=409 tipo={}", ex.getClass().getSimpleName());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErroResponse.of(
+                        HttpStatus.CONFLICT.value(),
+                        "Este registro acabou de ser atualizado por outra pessoa. A tela será sincronizada com os dados mais recentes."
+                ));
     }
 
     // ==========================================

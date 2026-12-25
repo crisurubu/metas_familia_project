@@ -1,6 +1,7 @@
 ================================================================
 DOCUMENTAÇÃO DO PROJETO: metas_familia_project
 Data de início: 21/12/2026
+Última atualização: 22/12/2026
 Ambiente: Linux Ubuntu (Terminal) + Docker
 ================================================================
 
@@ -16,17 +17,17 @@ Ambiente: Linux Ubuntu (Terminal) + Docker
   confirmou/estornou, qual linha/valor e data/hora exatas).
 
 2. STACK E ARQUITETURA
-- Backend: Java + Spring Boot com DDD (domínios: identity e goal).
+- Backend: Java 21 + Spring Boot 4.2.1 com DDD (domínios: identity e goal).
 - Segurança: JWT em cookie HttpOnly (Secure, SameSite) e senha com BCrypt.
 - Frontend: React (Vite + JSX, dark mode).
-- Banco de Dados: PostgreSQL.
+- Banco de Dados: PostgreSQL 16 (local no Docker) e Neon (produção na nuvem).
 - Isolamento Docker: projeto separado de ~/prototipo_project (flash_oficina),
   com containers, rede e portas exclusivos:
-- PostgreSQL (metas_db):       127.0.0.1:5433:5432
-- Backend (metas_backend):     127.0.0.1:8085:8080
-- Frontend (metas_frontend):   8082:80
-- Rede:                        metas_net
-- Volume:                      metas_postgres_data
+  - PostgreSQL (metas_db):       127.0.0.1:5433:5432
+  - Backend (metas_backend):     127.0.0.1:8085:8080
+  - Frontend (metas_frontend):   8082:80
+  - Rede:                        metas_net
+  - Volume:                      metas_postgres_data
 
 3. PASSO A PASSO EXECUTADO NO TERMINAL LINUX
 
@@ -72,26 +73,121 @@ O que fizemos:
 - Validamos a sintaxe com `docker compose config` e subimos o banco isolado
   com `docker compose up -d db`, conferindo com `docker ps` que metas_db
   ficou saudável na porta 127.0.0.1:5433 sem afetar os containers da oficina.
-  
- Passo 6: Gerar e organizar o Backend Spring Boot (Java 21 + DDD)
+
+Passo 6: Gerar e organizar o Backend Spring Boot (Java 21 + DDD)
 O que fizemos:
 - Geramos o projeto pelo Spring Initializr (start.spring.io) com:
-  * Build: Maven | Linguagem: Java 21 | Empacotamento: Jar
-  * Spring Boot: 4.2.1
-  * Group: br.com.metas | Artifact: backend | Package: br.com.metas.familia
-  * Dependências: Spring Web, Spring Security, Spring Data JPA,
+  - Build: Maven | Linguagem: Java 21 | Empacotamento: Jar
+  - Spring Boot: 4.2.1
+  - Group: br.com.metas | Artifact: backend | Package: br.com.metas.familia
+  - Dependências: Spring Web, Spring Security, Spring Data JPA,
     PostgreSQL Driver, Validation, Flyway Migration e Lombok.
-  * Adicionamos no pom.xml o SpringDoc OpenAPI (Swagger UI) e o JJWT
-    para autenticação com JWT em cookie HttpOnly.
+- Adicionamos no pom.xml o SpringDoc OpenAPI (Swagger UI) e o JJWT
+  para autenticação com JWT em cookie HttpOnly.
 - Extraímos o backend.zip dentro de ~/metas_familia_project/backend e
   corrigimos a subpasta duplicada (backend/backend) para que pom.xml e src/
   ficassem direto em ~/metas_familia_project/backend.
 - Abrimos a pasta ~/metas_familia_project/backend no IntelliJ IDEA.
-- Estrutura planejada (ainda em criação):
-  * application.yml em src/main/resources/ (PostgreSQL metas_db, JWT/cookie, CORS)
-  * Migrations Flyway em src/main/resources/db/migration/
-  * Swagger / OpenAPI em shared/config/ e rotas liberadas no shared/security/
-  * Pacotes DDD em src/main/java/br/com/metas/familia/:
-    - shared/   (config, security)
-    - identity/ (domain, application, infrastructure, interfaces)
-    - goal/     (domain, application, infrastructure, interfaces)
+
+Passo 7: Implementação do Backend (Domínio, Migrations, Segurança e Endpoints)
+O que fizemos:
+- Configuramos o application.yml (PostgreSQL metas_db, JWT/cookie HttpOnly, CORS).
+- Criamos a migration Flyway `V1__create_initial_tables.sql` com as tabelas do
+  sistema.
+- Organizamos os pacotes DDD em `src/main/java/br/com/metas/familia/`:
+  - shared/   (config, security, Swagger/OpenAPI)
+  - identity/ (domain, application, infrastructure, interfaces)
+  - goal/     (domain, application, infrastructure, interfaces)
+- Implementamos a lógica `Meta.criarComTabelaProgressiva` gerando linhas a partir
+  de R$ 1,00 de 1 em 1 até o valorAlvo, ajustando a última célula para bater o
+  valor exato da meta.
+- Validamos todos os endpoints no Swagger:
+  - Autenticação:
+    - POST /api/auth/login     ({ identificador, senha } -> cookie HttpOnly)
+    - POST /api/auth/cadastro  ({ nome, username, email, senha })
+    - POST /api/auth/logout
+    - GET  /api/auth/me
+  - Usuários:
+    - GET  /api/usuarios/buscar
+  - Metas:
+    - GET    /api/metas
+    - POST   /api/metas
+    - GET    /api/metas/{metaId}
+    - PATCH  /api/metas/{metaId}/linhas/{numero}/confirmar
+    - PATCH  /api/metas/{metaId}/linhas/{numero}/desfazer
+    - DELETE /api/metas/{metaId}
+
+Passo 8: Criação e Arquitetura Modular do Frontend React (Vite + JSX)
+O que fizemos:
+- Criamos o projeto em `~/metas_familia_project/frontend` com React + Vite (JSX),
+  interface em dark mode.
+- Configuramos o `src/shared/api/apiClient.js` com `credentials: 'include'`
+  (para envio automático do cookie HttpOnly) e `src/shared/utils/formatadores.js`
+  (formatação de moeda BRL, percentual e parse do valor digitado).
+- Espelhamos os módulos do backend no frontend:
+  - `src/modules/identity/`
+    - `api/authApi.js` (login, cadastro, logout, me, buscarUsuarios)
+    - `context/AuthContext.jsx`
+    - `pages/AuthPage.jsx`
+  - `src/modules/goal/`
+    - `api/metaApi.js` (listar, buscarPorId, criar, confirmarLinha, desfazerLinha, cancelar)
+    - `components/CriarMetaModal.jsx`
+    - `components/TabelaProgressiva.jsx`
+    - `pages/MetaDetalhePage.jsx`
+  - `src/modules/dash/`
+    - `components/MetaCard.jsx`
+    - `pages/DashboardPage.jsx`
+- Conectamos o fluxo principal em `src/App.jsx`.
+
+Passo 9: Teste em Rede Local (PC + Celular) e Ajuste de Proxy no Vite
+O que fizemos:
+- Configuramos `vite.config.js` com `host: true`, `port: 8082` e proxy `/api`
+  para `http://localhost:8080`.
+- Testamos localmente em `http://localhost:8082/` e na rede Wi-Fi em
+  `http://192.168.0.100:8082/`.
+- Identificamos erro de autenticação apenas no celular devido ao header `Origin`
+  diferente (`http://192.168.0.100:8082`) bloqueado pelo CORS do Spring Boot.
+- Aplicamos ajuste temporário apenas para desenvolvimento no `vite.config.js`
+  (`proxyReq.removeHeader('origin')`) e validamos que login, listagem, criação
+  de meta e confirmação/estorno de depósitos funcionaram tanto no PC quanto no
+  celular.
+- Obs. de segurança: em produção, o CORS será configurado diretamente no Spring
+  Security apenas para o domínio oficial HTTPS.
+
+Passo 10: Containerização do Frontend e Revisão do docker-compose.yml
+O que fizemos:
+- Estruturamos os arquivos do Docker para o frontend:
+  - `frontend/nginx.conf` (SPA fallback + proxy `/api/` para `metas_backend:8080`)
+  - `frontend/Dockerfile` (multi-stage: `node:22-alpine` com build Vite e
+    `ARG/ENV VITE_API_BASE_URL=/api`, servido por `nginx:alpine`)
+  - `frontend/.dockerignore` (`node_modules`, `dist`, `.git`, `.env`)
+- Revisamos e corrigimos a indentação YAML do `docker-compose.yml`, mantendo
+  todos os serviços (`db`, `backend`, `frontend`), portas, variáveis e a rede
+  `metas_net`.
+
+Passo 11: Preparação de Deploy na Nuvem (Neon + Render) — EM ANDAMENTO
+O que já fizemos:
+- Definimos a arquitetura separada na nuvem (mesmo padrão do `sistema-castracao`):
+  - Banco de Dados PostgreSQL: Neon
+  - Backend (Docker) e Frontend (Static Site): Render
+- Criamos o projeto `metas-familia` no Neon:
+  - Branch: `production`
+  - Região: `AWS South America East 1 (São Paulo)`
+  - Host: `ep-lucky-brook-b6ajv6fv-pooler.c-2.sa-east-1.aws.neon.tech`
+  - Porta: `5432` | Banco: `neondb` | Usuário: `neondb_owner`
+  - Obs.: a senha (`DB_PASSWORD`) deve ser copiada direto do Neon e, por boa
+    prática, rotacionada (Reset password) após o deploy.
+
+PRÓXIMOS PASSOS (PENDENTES)
+1. [ ] Subir o repositório `metas_familia_project` no GitHub (garantir `.env` no `.gitignore`).
+2. [ ] Criar o Web Service `metas-familia-api` no Render (Root: `backend`, Runtime: `Docker`)
+       com as variáveis do Neon, `JWT_COOKIE_SECURE=true`, `JWT_COOKIE_SAME_SITE=None`
+       e credenciais MASTER.
+3. [ ] Criar o Static Site `metas-familia-app` no Render (Root: `frontend`,
+       Build: `npm run build`, Publish: `dist`) com `VITE_API_BASE_URL` apontando
+       para a URL do backend.
+4. [ ] Atualizar `APP_CORS_ALLOWED_ORIGINS` no `metas-familia-api` com a URL final
+       HTTPS do frontend.
+5. [ ] Validar o fluxo completo em produção e conectar o endpoint
+       `GET /api/usuarios/buscar` no frontend para compartilhamento familiar.
+================================================================

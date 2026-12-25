@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../identity/context/AuthContext'
+import { useToast } from '../../../shared/context/ToastContext'
 import { metaApi } from '../../goal/api/metaApi'
 import { CriarMetaModal } from '../../goal/components/CriarMetaModal'
 import { MetaCard } from '../components/MetaCard'
 
 export function DashboardPage({ onSelecionarMeta, onAbrirParceiros }) {
   const { usuario, logout } = useAuth()
+  const toast = useToast()
+
   const [metas, setMetas] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
@@ -30,9 +33,14 @@ export function DashboardPage({ onSelecionarMeta, onAbrirParceiros }) {
 
   function handleMetaCriada(novaMeta) {
     setModalAberto(false)
-    carregarMetas()
+
+    const titulo = novaMeta?.titulo ? ` "${novaMeta.titulo}"` : ''
+    toast.sucesso(`Meta${titulo} criada com sucesso!`)
+
     if (novaMeta?.id) {
       onSelecionarMeta(novaMeta.id)
+    } else {
+      carregarMetas()
     }
   }
 

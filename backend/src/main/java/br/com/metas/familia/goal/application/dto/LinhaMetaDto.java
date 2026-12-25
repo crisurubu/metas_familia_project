@@ -13,9 +13,14 @@ public record LinhaMetaDto(
         BigDecimal valorAcumuladoTeorico,
         boolean confirmada,
         UUID confirmadaPor,
+        String confirmadoPorNome,
         Instant confirmadaEm
 ) {
     public static LinhaMetaDto de(LinhaMeta linha) {
+        return de(linha, null);
+    }
+
+    public static LinhaMetaDto de(LinhaMeta linha, String confirmadoPorNome) {
         return new LinhaMetaDto(
                 linha.getId(),
                 linha.getNumero(),
@@ -23,6 +28,7 @@ public record LinhaMetaDto(
                 linha.getValorAcumuladoTeorico().valor(),
                 linha.isConfirmada(),
                 linha.getConfirmadaPor(),
+                confirmadoPorNome,
                 linha.getConfirmadaEm()
         );
     }

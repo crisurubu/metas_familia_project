@@ -7,6 +7,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -40,6 +41,10 @@ public class LinhaMetaEntity {
 
     @Column(name = "confirmada_em")
     private Instant confirmadaEm;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
     public LinhaMetaEntity() {
     }
@@ -106,5 +111,13 @@ public class LinhaMetaEntity {
 
     public void setConfirmadaEm(Instant confirmadaEm) {
         this.confirmadaEm = confirmadaEm;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 }

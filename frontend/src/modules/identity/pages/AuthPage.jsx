@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../../../shared/context/ToastContext'
 
 export function AuthPage() {
   const { login, cadastro } = useAuth()
+  const toast = useToast()
+
   const [modo, setModo] = useState(() =>
     sessionStorage.getItem('convite_token_pendente') ? 'cadastro' : 'login'
   )
   const [identificador, setIdentificador] = useState('')
   const [senha, setSenha] = useState('')
+  const [mostrarSenha, setMostrarSenha] = useState(false)
   const [nome, setNome] = useState('')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
@@ -33,9 +37,12 @@ export function AuthPage() {
           telefone: telefone.trim(),
           senha,
         })
-        setSucesso('Cadastro realizado com sucesso! Faça login para continuar.')
+        const mensagemSucesso = 'Cadastro realizado com sucesso! Faça login para continuar.'
+        setSucesso(mensagemSucesso)
+        toast.sucesso(mensagemSucesso)
         setIdentificador(username.trim() || email.trim())
         setSenha('')
+        setMostrarSenha(false)
         setModo('login')
       }
     } catch (err) {
@@ -49,6 +56,7 @@ export function AuthPage() {
     setModo(novoModo)
     setErro('')
     setSucesso('')
+    setMostrarSenha(false)
   }
 
   return (
@@ -158,14 +166,25 @@ export function AuthPage() {
 
           <div style={styles.field}>
             <label style={styles.label}>Senha</label>
-            <input
-              type="password"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              placeholder="Digite sua senha"
-              required
-              style={styles.input}
-            />
+            <div style={styles.passwordWrapper}>
+              <input
+                type={mostrarSenha ? 'text' : 'password'}
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                placeholder="Digite sua senha"
+                required
+                style={styles.passwordInput}
+              />
+              <button
+                type="button"
+                onClick={() => setMostrarSenha((prev) => !prev)}
+                aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                title={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                style={styles.eyeBtn}
+              >
+                {mostrarSenha ? 'Ocultar' : 'Ver'}
+              </button>
+            </div>
           </div>
 
           <button type="submit" disabled={enviando} style={styles.button}>
@@ -260,6 +279,32 @@ const styles = {
     color: '#f8fafc',
     fontSize: '0.95rem',
     outline: 'none',
+  },
+  passwordWrapper: {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+  },
+  passwordInput: {
+    width: '100%',
+    padding: '0.7rem 4.2rem 0.7rem 0.85rem',
+    borderRadius: '8px',
+    border: '1px solid #475569',
+    backgroundColor: '#0f172a',
+    color: '#f8fafc',
+    fontSize: '0.95rem',
+    outline: 'none',
+  },
+  eyeBtn: {
+    position: 'absolute',
+    right: '0.65rem',
+    background: 'transparent',
+    border: 'none',
+    color: '#94a3b8',
+    fontSize: '0.8rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+    padding: '0.2rem 0.35rem',
   },
   button: {
     marginTop: '0.5rem',

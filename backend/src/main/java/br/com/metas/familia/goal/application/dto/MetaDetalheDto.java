@@ -8,7 +8,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public record MetaDetalheDto(
         UUID id,
@@ -36,10 +38,20 @@ public record MetaDetalheDto(
         BigDecimal percentual = alvo.compareTo(BigDecimal.ZERO) > 0
                 ? acumulado.multiply(BigDecimal.valueOf(100)).divide(alvo, 2, RoundingMode.HALF_EVEN)
                 : BigDecimal.ZERO;
-        long confirmadas = meta.getLinhas().stream().filter(LinhaMeta::isConfirmada).count();
+
+        long confirmadas = meta.getLinhas().stream()
+                .filter(LinhaMeta::isConfirmada)
+                .count();
+
+        Map<UUID, String> nomesPorId = participantesDto.stream()
+                .collect(Collectors.toMap(
+                        ParticipanteMetaDto::usuarioId,
+                        ParticipanteMetaDto::nome,
+                        (existente, novo) -> existente
+                ));
 
         List<LinhaMetaDto> linhasDto = meta.getLinhas().stream()
-                .map(LinhaMetaDto::de)
+                .map(linha -> LinhaMetaDto.de(linha, nomesPorId.get(linha.getConfirmadaPor())))
                 .toList();
 
         return new MetaDetalheDto(

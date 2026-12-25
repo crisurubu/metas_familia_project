@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useToast } from '../../../shared/context/ToastContext'
 import { conviteApi } from '../api/conviteApi'
 
 export function ConvitePage({ token, usuario, onIrParaAuth, onFinalizar }) {
+  const toast = useToast()
+
   const [convite, setConvite] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [processando, setProcessando] = useState(false)
@@ -39,7 +42,9 @@ export function ConvitePage({ token, usuario, onIrParaAuth, onFinalizar }) {
     try {
       await conviteApi.aceitar(token)
       sessionStorage.removeItem('convite_token_pendente')
-      setSucesso('Convite aceito! Vocês agora são parceiros no Metas Família.')
+      const msg = 'Convite aceito! Vocês agora são parceiros no Metas Família.'
+      setSucesso(msg)
+      toast.sucesso(msg)
       setTimeout(() => {
         onFinalizar(convite?.metaId || null)
       }, 1500)
@@ -62,7 +67,9 @@ export function ConvitePage({ token, usuario, onIrParaAuth, onFinalizar }) {
     try {
       await conviteApi.recusar(token)
       sessionStorage.removeItem('convite_token_pendente')
-      setSucesso('Convite recusado.')
+      const msg = 'Convite recusado.'
+      setSucesso(msg)
+      toast.aviso(msg)
       setTimeout(() => {
         onFinalizar(null)
       }, 1200)
