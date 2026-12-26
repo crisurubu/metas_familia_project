@@ -13,6 +13,8 @@ export const conviteApi = {
 
   listarEnviados: () => apiRequest('/convites/enviados'),
 
+  listarRecebidos: () => apiRequest('/convites/recebidos'),
+
   buscarPorToken: (token) => apiRequest(`/convites/${encodeURIComponent(token)}`),
 
   aceitar: (token) =>

@@ -6,6 +6,7 @@ public record UsuarioPublicoDto(
         UUID id,
         String nome,
         String username,
-        String email
+        String email,
+        String telefone
 ) {
 }

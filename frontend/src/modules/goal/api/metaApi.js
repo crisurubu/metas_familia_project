@@ -5,6 +5,9 @@ export const metaApi = {
 
   buscarPorId: (metaId) => apiRequest(`/metas/${metaId}`),
 
+  consultarExtrato: (metaId, ano, mes) =>
+    apiRequest(`/metas/${metaId}/extrato?ano=${ano}&mes=${mes}`),
+
   criar: (dados) =>
     apiRequest('/metas', {
       method: 'POST',
@@ -16,6 +19,14 @@ export const metaApi = {
       method: 'POST',
       body: JSON.stringify({ identificador }),
     }),
+
+  removerParticipante: (metaId, participanteId, desfazerDepositos = false) =>
+    apiRequest(
+      `/metas/${metaId}/participantes/${participanteId}?desfazerDepositos=${desfazerDepositos}`,
+      {
+        method: 'DELETE',
+      }
+    ),
 
   confirmarLinha: (metaId, numero) =>
     apiRequest(`/metas/${metaId}/linhas/${numero}/confirmar`, {

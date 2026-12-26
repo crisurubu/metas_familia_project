@@ -1,6 +1,8 @@
 package br.com.metas.familia.partnership.application.service;
 
 import br.com.metas.familia.goal.application.service.AdicionarParticipanteService;
+import br.com.metas.familia.goal.domain.model.Meta;
+import br.com.metas.familia.goal.domain.repository.MetaRepository;
 import br.com.metas.familia.identity.application.port.ConsultarUsuarioPort;
 import br.com.metas.familia.identity.application.port.dto.UsuarioPublicoDto;
 import br.com.metas.familia.identity.domain.valueobject.Telefone;
@@ -11,6 +13,7 @@ import br.com.metas.familia.partnership.interfaces.dto.ConviteResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,17 +24,20 @@ public class ConviteService {
     private final ParceriaService parceriaService;
     private final ConsultarUsuarioPort consultarUsuarioPort;
     private final AdicionarParticipanteService adicionarParticipanteService;
+    private final MetaRepository metaRepository;
 
     public ConviteService(
             ConviteRepository conviteRepository,
             ParceriaService parceriaService,
             ConsultarUsuarioPort consultarUsuarioPort,
-            AdicionarParticipanteService adicionarParticipanteService
+            AdicionarParticipanteService adicionarParticipanteService,
+            MetaRepository metaRepository
     ) {
         this.conviteRepository = conviteRepository;
         this.parceriaService = parceriaService;
         this.consultarUsuarioPort = consultarUsuarioPort;
         this.adicionarParticipanteService = adicionarParticipanteService;
+        this.metaRepository = metaRepository;
     }
 
     @Transactional
@@ -99,9 +105,49 @@ public class ConviteService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<ConviteResponse> listarRecebidos(UUID usuarioId) {
+        UsuarioPublicoDto usuario = consultarUsuarioPort.buscarPorId(usuarioId)
+                .orElseThrow(() -> new ConviteInvalidoException("Usuário não encontrado."));
+
+        String email = (usuario.email() != null && !usuario.email().isBlank())
+                ? usuario.email().trim()
+                : null;
+
+        String telefone = null;
+        if (usuario.telefone() != null && !usuario.telefone().isBlank()) {
+            String apenasDigitos = usuario.telefone().replaceAll("\\D", "");
+            if (!apenasDigitos.isEmpty()) {
+                telefone = apenasDigitos.length() > 11
+                        ? apenasDigitos.substring(apenasDigitos.length() - 11)
+                        : apenasDigitos;
+            }
+        }
+
+        if (email == null && telefone == null) {
+            return List.of();
+        }
+
+        return conviteRepository.listarRecebidosPendentes(email, telefone)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
     private ConviteResponse toResponse(Convite convite) {
         UsuarioPublicoDto remetente = consultarUsuarioPort.buscarPorId(convite.getRemetenteId())
                 .orElse(null);
+
+        String metaTitulo = null;
+        BigDecimal metaValorAlvo = null;
+
+        if (convite.getMetaId() != null) {
+            Meta meta = metaRepository.buscarPorId(convite.getMetaId()).orElse(null);
+            if (meta != null) {
+                metaTitulo = meta.getTitulo();
+                metaValorAlvo = meta.getValorAlvo() != null ? meta.getValorAlvo().valor() : null;
+            }
+        }
 
         return new ConviteResponse(
                 convite.getId(),
@@ -110,6 +156,8 @@ public class ConviteService {
                 convite.getTelefoneDestino(),
                 convite.getEmailDestino(),
                 convite.getMetaId(),
+                metaTitulo,
+                metaValorAlvo,
                 convite.getStatus(),
                 convite.getExpiraEm(),
                 convite.getCriadoEm()

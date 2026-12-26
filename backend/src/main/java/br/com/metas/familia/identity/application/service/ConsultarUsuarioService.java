@@ -67,7 +67,8 @@ public class ConsultarUsuarioService implements ConsultarUsuarioPort {
                 usuario.getId(),
                 usuario.getNome(),
                 usuario.getUsername().valor(),
-                usuario.getEmail().valor()
+                usuario.getEmail().valor(),
+                usuario.getTelefone() != null ? usuario.getTelefone().getValor() : null
         );
     }
 }

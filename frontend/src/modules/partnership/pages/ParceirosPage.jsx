@@ -6,11 +6,20 @@ import { conviteApi } from '../api/conviteApi'
 
 const baseUrl = (import.meta.env.VITE_PUBLIC_URL || window.location.origin).replace(/\/$/, '')
 
+function formatarMoeda(valor) {
+  if (valor == null) return null
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(valor)
+}
+
 export function ParceirosPage({ onVoltar }) {
   const toast = useToast()
 
   const [parceiros, setParceiros] = useState([])
   const [pendentes, setPendentes] = useState([])
+  const [convitesRecebidos, setConvitesRecebidos] = useState([])
   const [convitesEnviados, setConvitesEnviados] = useState([])
 
   const [termoBusca, setTermoBusca] = useState('')
@@ -22,19 +31,22 @@ export function ParceirosPage({ onVoltar }) {
   const [ultimoLink, setUltimoLink] = useState('')
 
   const [carregando, setCarregando] = useState(true)
+  const [processandoToken, setProcessandoToken] = useState(null)
   const [erro, setErro] = useState('')
 
   async function carregarDados() {
     setCarregando(true)
     setErro('')
     try {
-      const [aceitosData, pendentesData, enviadosData] = await Promise.all([
+      const [aceitosData, pendentesData, recebidosData, enviadosData] = await Promise.all([
         parceiroApi.listarAceitos(),
         parceiroApi.listarPendentes(),
+        conviteApi.listarRecebidos(),
         conviteApi.listarEnviados(),
       ])
       setParceiros(aceitosData || [])
       setPendentes(pendentesData || [])
+      setConvitesRecebidos(recebidosData || [])
       setConvitesEnviados(enviadosData || [])
     } catch (err) {
       setErro(err.message || 'Erro ao carregar parceiros e convites.')
@@ -92,6 +104,25 @@ export function ParceirosPage({ onVoltar }) {
       await carregarDados()
     } catch (err) {
       setErro(err.message || 'Erro ao responder solicitação.')
+    }
+  }
+
+  async function handleResponderConvite(token, aceitar) {
+    setErro('')
+    setProcessandoToken(token)
+    try {
+      if (aceitar) {
+        await conviteApi.aceitar(token)
+        toast.sucesso('Convite aceito! Parceria conectada.')
+      } else {
+        await conviteApi.recusar(token)
+        toast.aviso('Convite recusado.')
+      }
+      await carregarDados()
+    } catch (err) {
+      setErro(err.message || 'Erro ao responder convite.')
+    } finally {
+      setProcessandoToken(null)
     }
   }
 
@@ -234,7 +265,63 @@ export function ParceirosPage({ onVoltar }) {
           )}
         </section>
 
-        {/* Bloco 3: Solicitações Pendentes Recebidas */}
+        {/* Bloco 3: Convites Recebidos */}
+        {convitesRecebidos.length > 0 && (
+          <section style={styles.card}>
+            <h2 style={styles.cardTitle}>
+              Convites recebidos ({convitesRecebidos.length})
+            </h2>
+            <div style={styles.list}>
+              {convitesRecebidos.map((convite) => {
+                const emProcessamento = processandoToken === convite.token
+                return (
+                  <div key={convite.id} style={styles.listItem}>
+                    <div>
+                      <div style={styles.itemTitle}>
+                        {convite.remetente?.nome || 'Um usuário'}{' '}
+                        {convite.remetente?.username
+                          ? `(@${convite.remetente.username})`
+                          : ''}
+                      </div>
+                      <div style={styles.itemSub}>
+                        Convidou você para ser parceiro
+                        {convite.metaTitulo ? ' em uma meta' : ' no Metas Família'}
+                      </div>
+                      {convite.metaTitulo && (
+                        <div style={styles.metaBadge}>
+                          Meta: <strong>{convite.metaTitulo}</strong>
+                          {convite.metaValorAlvo != null
+                            ? ` • Alvo: ${formatarMoeda(convite.metaValorAlvo)}`
+                            : ''}
+                        </div>
+                      )}
+                    </div>
+                    <div style={styles.actions}>
+                      <button
+                        type="button"
+                        disabled={emProcessamento}
+                        onClick={() => handleResponderConvite(convite.token, true)}
+                        style={styles.primaryButtonSmall}
+                      >
+                        {emProcessamento ? 'Aguarde...' : 'Aceitar'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={emProcessamento}
+                        onClick={() => handleResponderConvite(convite.token, false)}
+                        style={styles.dangerButtonSmall}
+                      >
+                        Recusar
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Bloco 4: Solicitações Pendentes Recebidas */}
         <section style={styles.card}>
           <h2 style={styles.cardTitle}>
             Solicitações pendentes ({pendentes.length})
@@ -277,7 +364,7 @@ export function ParceirosPage({ onVoltar }) {
           )}
         </section>
 
-        {/* Bloco 4: Meus Parceiros Aceitos */}
+        {/* Bloco 5: Meus Parceiros Aceitos */}
         <section style={styles.card}>
           <h2 style={styles.cardTitle}>
             Meus parceiros ({parceiros.length})
@@ -305,7 +392,7 @@ export function ParceirosPage({ onVoltar }) {
           )}
         </section>
 
-        {/* Bloco 5: Convites Enviados */}
+        {/* Bloco 6: Convites Enviados */}
         {convitesEnviados.length > 0 && (
           <section style={styles.card}>
             <h2 style={styles.cardTitle}>
@@ -321,6 +408,14 @@ export function ParceirosPage({ onVoltar }) {
                         {convite.telefoneDestino || convite.emailDestino}
                       </div>
                       <div style={styles.itemSub}>Status: {convite.status}</div>
+                      {convite.metaTitulo && (
+                        <div style={styles.metaBadge}>
+                          Meta: <strong>{convite.metaTitulo}</strong>
+                          {convite.metaValorAlvo != null
+                            ? ` • Alvo: ${formatarMoeda(convite.metaValorAlvo)}`
+                            : ''}
+                        </div>
+                      )}
                     </div>
                     {convite.status === 'PENDENTE' && (
                       <button
@@ -487,6 +582,16 @@ const styles = {
     color: '#94a3b8',
     fontSize: '0.82rem',
     marginTop: '0.15rem',
+  },
+  metaBadge: {
+    marginTop: '0.35rem',
+    display: 'inline-block',
+    padding: '0.2rem 0.55rem',
+    borderRadius: '6px',
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    border: '1px solid rgba(16, 185, 129, 0.35)',
+    color: '#6ee7b7',
+    fontSize: '0.78rem',
   },
   actions: {
     display: 'flex',

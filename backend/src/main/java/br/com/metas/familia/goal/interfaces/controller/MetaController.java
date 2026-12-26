@@ -1,13 +1,17 @@
 package br.com.metas.familia.goal.interfaces.controller;
 
 import br.com.metas.familia.goal.application.dto.CriarMetaCommand;
+import br.com.metas.familia.goal.application.dto.ExtratoMensalDto;
 import br.com.metas.familia.goal.application.dto.MetaDetalheDto;
 import br.com.metas.familia.goal.application.dto.MetaResumoDto;
+import br.com.metas.familia.goal.application.dto.RemocaoParticipanteResultDto;
 import br.com.metas.familia.goal.application.service.AdicionarParticipanteService;
 import br.com.metas.familia.goal.application.service.CancelarMetaService;
+import br.com.metas.familia.goal.application.service.ConsultarExtratoService;
 import br.com.metas.familia.goal.application.service.ConsultarMetaService;
 import br.com.metas.familia.goal.application.service.CriarMetaService;
 import br.com.metas.familia.goal.application.service.GerenciarLinhaMetaService;
+import br.com.metas.familia.goal.application.service.RemoverParticipanteService;
 import br.com.metas.familia.goal.interfaces.dto.AdicionarParticipanteRequest;
 import br.com.metas.familia.goal.interfaces.dto.CriarMetaRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -35,22 +40,28 @@ public class MetaController {
 
     private final CriarMetaService criarMetaService;
     private final ConsultarMetaService consultarMetaService;
+    private final ConsultarExtratoService consultarExtratoService;
     private final GerenciarLinhaMetaService gerenciarLinhaMetaService;
     private final CancelarMetaService cancelarMetaService;
     private final AdicionarParticipanteService adicionarParticipanteService;
+    private final RemoverParticipanteService removerParticipanteService;
 
     public MetaController(
             CriarMetaService criarMetaService,
             ConsultarMetaService consultarMetaService,
+            ConsultarExtratoService consultarExtratoService,
             GerenciarLinhaMetaService gerenciarLinhaMetaService,
             CancelarMetaService cancelarMetaService,
-            AdicionarParticipanteService adicionarParticipanteService
+            AdicionarParticipanteService adicionarParticipanteService,
+            RemoverParticipanteService removerParticipanteService
     ) {
         this.criarMetaService = criarMetaService;
         this.consultarMetaService = consultarMetaService;
+        this.consultarExtratoService = consultarExtratoService;
         this.gerenciarLinhaMetaService = gerenciarLinhaMetaService;
         this.cancelarMetaService = cancelarMetaService;
         this.adicionarParticipanteService = adicionarParticipanteService;
+        this.removerParticipanteService = removerParticipanteService;
     }
 
     @PostMapping
@@ -87,6 +98,18 @@ public class MetaController {
         return ResponseEntity.ok(consultarMetaService.buscarPorId(metaId, usuarioId));
     }
 
+    @GetMapping("/{metaId}/extrato")
+    @Operation(summary = "Consultar extrato mensal baseado em auditoria")
+    public ResponseEntity<ExtratoMensalDto> consultarExtrato(
+            @PathVariable UUID metaId,
+            @RequestParam int ano,
+            @RequestParam int mes,
+            Authentication authentication
+    ) {
+        UUID usuarioId = extrairUsuarioId(authentication);
+        return ResponseEntity.ok(consultarExtratoService.consultar(metaId, usuarioId, ano, mes));
+    }
+
     @PostMapping("/{metaId}/participantes")
     @Operation(summary = "Adicionar participante a uma meta pelo username ou e-mail")
     public ResponseEntity<MetaDetalheDto> adicionarParticipante(
@@ -97,6 +120,20 @@ public class MetaController {
         UUID solicitanteId = extrairUsuarioId(authentication);
         return ResponseEntity.ok(
                 adicionarParticipanteService.executar(metaId, solicitanteId, request.identificador())
+        );
+    }
+
+    @DeleteMapping("/{metaId}/participantes/{participanteId}")
+    @Operation(summary = "Remover participante de uma meta (opcionalmente estornando seus depósitos)")
+    public ResponseEntity<RemocaoParticipanteResultDto> removerParticipante(
+            @PathVariable UUID metaId,
+            @PathVariable UUID participanteId,
+            @RequestParam(defaultValue = "false") boolean desfazerDepositos,
+            Authentication authentication
+    ) {
+        UUID solicitanteId = extrairUsuarioId(authentication);
+        return ResponseEntity.ok(
+                removerParticipanteService.executar(metaId, solicitanteId, participanteId, desfazerDepositos)
         );
     }
 

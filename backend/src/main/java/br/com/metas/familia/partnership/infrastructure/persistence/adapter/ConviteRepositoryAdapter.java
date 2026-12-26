@@ -1,5 +1,6 @@
 package br.com.metas.familia.partnership.infrastructure.persistence.adapter;
 
+import br.com.metas.familia.partnership.domain.enums.StatusConvite;
 import br.com.metas.familia.partnership.domain.model.Convite;
 import br.com.metas.familia.partnership.domain.repository.ConviteRepository;
 import br.com.metas.familia.partnership.infrastructure.persistence.entity.ConviteEntity;
@@ -36,6 +37,14 @@ public class ConviteRepositoryAdapter implements ConviteRepository {
     @Override
     public List<Convite> listarPorRemetente(UUID remetenteId) {
         return jpaRepository.findByRemetenteIdOrderByCriadoEmDesc(remetenteId)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<Convite> listarRecebidosPendentes(String email, String telefone) {
+        return jpaRepository.findRecebidosPorStatus(StatusConvite.PENDENTE, email, telefone)
                 .stream()
                 .map(mapper::toDomain)
                 .toList();

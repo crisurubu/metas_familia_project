@@ -61,7 +61,8 @@ public class CadastrarUsuarioService {
                 salvo.getId(),
                 salvo.getNome(),
                 salvo.getUsername().valor(),
-                salvo.getEmail().valor()
+                salvo.getEmail().valor(),
+                salvo.getTelefone() != null ? salvo.getTelefone().getValor() : null
         );
     }
 }

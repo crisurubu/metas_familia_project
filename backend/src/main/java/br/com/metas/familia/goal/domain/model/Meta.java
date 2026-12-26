@@ -113,6 +113,42 @@ public class Meta {
         participantes.add(ParticipanteMeta.criarParceiro(this.id, usuarioId));
     }
 
+    public void removerParticipante(UUID usuarioId) {
+        removerParticipante(usuarioId, false);
+    }
+
+    public List<RegistroAuditoria> removerParticipante(UUID usuarioId, boolean desfazerDepositos) {
+        if (usuarioId == null) {
+            throw new DominioException("O usuário participante é obrigatório.");
+        }
+        if (this.donoId.equals(usuarioId)) {
+            throw new DominioException("O dono da meta não pode ser removido.");
+        }
+        boolean removido = participantes.removeIf(p -> p.getUsuarioId().equals(usuarioId));
+        if (!removido) {
+            throw new DominioException("Participante não encontrado nesta meta.");
+        }
+
+        List<RegistroAuditoria> estornos = new ArrayList<>();
+        if (desfazerDepositos) {
+            for (LinhaMeta linha : linhas) {
+                if (linha.isConfirmada() && usuarioId.equals(linha.getConfirmadaPor())) {
+                    linha.desfazer();
+                    estornos.add(RegistroAuditoria.depositoDesfeito(
+                            this.id,
+                            linha.getNumero(),
+                            linha.getValorDeposito(),
+                            usuarioId
+                    ));
+                }
+            }
+            if (!estornos.isEmpty() && this.status == StatusMeta.CONCLUIDA) {
+                this.status = StatusMeta.ATIVA;
+            }
+        }
+        return estornos;
+    }
+
     public RegistroAuditoria confirmarDeposito(int numeroLinha, UUID usuarioId) {
         validarAtiva();
         validarParticipante(usuarioId);

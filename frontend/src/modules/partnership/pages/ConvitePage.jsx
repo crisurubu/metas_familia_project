@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react'
 import { useToast } from '../../../shared/context/ToastContext'
 import { conviteApi } from '../api/conviteApi'
 
+function formatarMoeda(valor) {
+  if (valor == null) return null
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(valor)
+}
+
 export function ConvitePage({ token, usuario, onIrParaAuth, onFinalizar }) {
   const toast = useToast()
 
@@ -103,6 +111,19 @@ export function ConvitePage({ token, usuario, onIrParaAuth, onFinalizar }) {
                 {convite.remetente?.username || 'parceiro'}) convidou você para ser parceiro
                 {convite.metaId ? ' e participar de uma meta em família!' : ' no Metas Família!'}
               </p>
+
+              {convite.metaTitulo && (
+                <div style={styles.metaBox}>
+                  <p style={styles.metaLabel}>Meta vinculada</p>
+                  <p style={styles.metaTitulo}>{convite.metaTitulo}</p>
+                  {convite.metaValorAlvo != null && (
+                    <p style={styles.metaValor}>
+                      Valor alvo: {formatarMoeda(convite.metaValorAlvo)}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <p style={styles.statusText}>Status: {convite.status}</p>
             </div>
 
@@ -191,6 +212,33 @@ const styles = {
     color: '#e2e8f0',
     fontSize: '0.95rem',
     lineHeight: 1.5,
+  },
+  metaBox: {
+    marginTop: '0.9rem',
+    padding: '0.75rem',
+    borderRadius: '8px',
+    backgroundColor: '#1e293b',
+    border: '1px solid #334155',
+    textAlign: 'left',
+  },
+  metaLabel: {
+    margin: 0,
+    color: '#94a3b8',
+    fontSize: '0.75rem',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+  },
+  metaTitulo: {
+    margin: '0.2rem 0 0',
+    color: '#f8fafc',
+    fontSize: '0.95rem',
+    fontWeight: 600,
+  },
+  metaValor: {
+    margin: '0.25rem 0 0',
+    color: '#10b981',
+    fontSize: '0.88rem',
+    fontWeight: 600,
   },
   statusText: {
     margin: '0.75rem 0 0',

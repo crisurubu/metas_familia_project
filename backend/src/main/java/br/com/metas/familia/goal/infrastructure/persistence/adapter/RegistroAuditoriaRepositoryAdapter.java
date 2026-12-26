@@ -7,6 +7,7 @@ import br.com.metas.familia.goal.infrastructure.persistence.mapper.MetaMapper;
 import br.com.metas.familia.goal.infrastructure.persistence.repository.RegistroAuditoriaJpaRepository;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,6 +34,19 @@ public class RegistroAuditoriaRepositoryAdapter implements RegistroAuditoriaRepo
     @Override
     public List<RegistroAuditoria> listarPorMeta(UUID metaId) {
         return jpaRepository.findByMetaIdOrderByOcorridoEmDesc(metaId).stream()
+                .map(mapper::toAuditoriaDomain)
+                .toList();
+    }
+
+    @Override
+    public List<RegistroAuditoria> listarPorMetaEPeriodo(UUID metaId, Instant inicio, Instant fim) {
+        return jpaRepository
+                .findByMetaIdAndOcorridoEmGreaterThanEqualAndOcorridoEmLessThanOrderByOcorridoEmDesc(
+                        metaId,
+                        inicio,
+                        fim
+                )
+                .stream()
                 .map(mapper::toAuditoriaDomain)
                 .toList();
     }

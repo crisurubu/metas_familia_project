@@ -1,11 +1,27 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Client } from '@stomp/stompjs'
 import { useToast } from '../../../shared/context/ToastContext'
+import { ModalConfirmacao } from '../../../shared/components/ModalConfirmacao'
 import { metaApi } from '../api/metaApi'
 import { TabelaProgressiva } from '../components/TabelaProgressiva'
 import { parceiroApi } from '../../partnership/api/parceiroApi'
 import { conviteApi } from '../../partnership/api/conviteApi'
 import { formatarMoeda, formatarPercentual } from '../../../shared/utils/formatadores'
+
+const MESES = [
+  { valor: 1, label: 'Janeiro' },
+  { valor: 2, label: 'Fevereiro' },
+  { valor: 3, label: 'Março' },
+  { valor: 4, label: 'Abril' },
+  { valor: 5, label: 'Maio' },
+  { valor: 6, label: 'Junho' },
+  { valor: 7, label: 'Julho' },
+  { valor: 8, label: 'Agosto' },
+  { valor: 9, label: 'Setembro' },
+  { valor: 10, label: 'Outubro' },
+  { valor: 11, label: 'Novembro' },
+  { valor: 12, label: 'Dezembro' },
+]
 
 function obterWsUrl() {
   const apiBase = import.meta.env.VITE_API_URL || window.location.origin
@@ -13,18 +29,46 @@ function obterWsUrl() {
   return baseLimpa.replace(/^http/, 'ws') + '/ws'
 }
 
+function formatarDataHora(isoString) {
+  if (!isoString) return '-'
+  try {
+    return new Intl.DateTimeFormat('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(isoString))
+  } catch {
+    return isoString
+  }
+}
+
 export function MetaDetalhePage({ metaId, onVoltar }) {
   const toast = useToast()
+
+  const hoje = new Date()
+  const [anoExtrato, setAnoExtrato] = useState(hoje.getFullYear())
+  const [mesExtrato, setMesExtrato] = useState(hoje.getMonth() + 1)
 
   const [meta, setMeta] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [processandoNumero, setProcessandoNumero] = useState(null)
   const [cancelando, setCancelando] = useState(false)
+  const [confirmacao, setConfirmacao] = useState(null)
+  const [desfazerDepositos, setDesfazerDepositos] = useState(false)
+  const [comprovanteEstorno, setComprovanteEstorno] = useState(null)
 
-  // Estados para adicionar participante
+  // Estados do extrato mensal
+  const [extrato, setExtrato] = useState(null)
+  const [carregandoExtrato, setCarregandoExtrato] = useState(false)
+  const [erroExtrato, setErroExtrato] = useState('')
+
+  // Estados para adicionar/remover participante
   const [identificador, setIdentificador] = useState('')
   const [adicionando, setAdicionando] = useState(false)
+  const [removendoId, setRemovendoId] = useState(null)
   const [erroParticipante, setErroParticipante] = useState('')
 
   // Estados para parceiros aceitos e convite via WhatsApp
@@ -51,11 +95,35 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
     }
   }, [metaId])
 
+  const carregarExtrato = useCallback(async () => {
+    if (!metaId) return
+    setCarregandoExtrato(true)
+    setErroExtrato('')
+    try {
+      const data = await metaApi.consultarExtrato(metaId, anoExtrato, mesExtrato)
+      setExtrato(data)
+    } catch (err) {
+      setErroExtrato(err.message || 'Erro ao carregar extrato mensal.')
+    } finally {
+      setCarregandoExtrato(false)
+    }
+  }, [metaId, anoExtrato, mesExtrato])
+
+  const carregarExtratoRef = useRef(carregarExtrato)
+
+  useEffect(() => {
+    carregarExtratoRef.current = carregarExtrato
+  }, [carregarExtrato])
+
   useEffect(() => {
     carregarMeta()
   }, [carregarMeta])
 
-  // WebSocket STOMP para atualizar a meta em tempo real
+  useEffect(() => {
+    carregarExtrato()
+  }, [carregarExtrato])
+
+  // WebSocket STOMP para atualizar a meta e o extrato mensal em tempo real
   useEffect(() => {
     if (!metaId) return
 
@@ -67,6 +135,7 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
           try {
             const atualizada = JSON.parse(mensagem.body)
             setMeta(atualizada)
+            carregarExtratoRef.current?.()
           } catch {
             // ignora payload inválido
           }
@@ -89,6 +158,7 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
         ? await metaApi.desfazerLinha(metaId, linha.numero)
         : await metaApi.confirmarLinha(metaId, linha.numero)
       setMeta(atualizada)
+      await carregarExtrato()
 
       if (linha.confirmada) {
         toast.aviso(`Confirmação da linha #${linha.numero} desfeita.`)
@@ -122,6 +192,21 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
     } finally {
       setAdicionando(false)
     }
+  }
+
+  function handleRemoverParticipante(participante) {
+    const participanteId = participante.usuarioId || participante.id
+    if (!participanteId) return
+
+    const nome = participante.nome || participante.username || participante.email || 'este participante'
+    setDesfazerDepositos(false)
+    setConfirmacao({
+      tipo: 'removerParticipante',
+      participante,
+      titulo: 'Remover participante',
+      mensagem: `Deseja remover ${nome} desta meta?`,
+      textoConfirmar: 'Remover parceiro',
+    })
   }
 
   async function handleAdicionarParceiroRapido(parceiro) {
@@ -188,21 +273,78 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
     }
   }
 
-  async function handleCancelarMeta() {
-    if (!window.confirm('Tem certeza que deseja cancelar esta meta?')) {
-      return
+  function handleCancelarMeta() {
+    setConfirmacao({
+      tipo: 'cancelarMeta',
+      titulo: 'Cancelar meta',
+      mensagem: 'Tem certeza que deseja cancelar esta meta? Essa ação encerrará novos depósitos.',
+      textoConfirmar: 'Cancelar meta',
+    })
+  }
+
+  async function executarConfirmacao() {
+    if (!confirmacao) return
+
+    if (confirmacao.tipo === 'removerParticipante') {
+      const participante = confirmacao.participante
+      const participanteId = participante.usuarioId || participante.id
+      const nome = participante.nome || participante.username || participante.email || 'este participante'
+
+      setErroParticipante('')
+      setRemovendoId(participanteId)
+      try {
+        const resultado = await metaApi.removerParticipante(metaId, participanteId, desfazerDepositos)
+        const metaAtualizada = resultado.meta || resultado
+        setMeta(metaAtualizada)
+        setConfirmacao(null)
+        setDesfazerDepositos(false)
+
+        if (resultado.depositosEstornados) {
+          await carregarExtrato()
+          setComprovanteEstorno({
+            metaTitulo: metaAtualizada.titulo,
+            chavePix: metaAtualizada.chavePix,
+            donoNome: metaAtualizada.donoNome,
+            participanteNome: resultado.participanteRemovidoNome || nome,
+            estornadoEm: resultado.estornadoEm,
+            totalEstornado: resultado.totalEstornado,
+            quantidadeEstornos: resultado.quantidadeEstornos,
+            itensEstornados: resultado.itensEstornados || [],
+          })
+          toast.aviso(`${nome} removido(a) e depósitos estornados com sucesso!`)
+        } else if (desfazerDepositos) {
+          toast.aviso(`${nome} removido(a) da meta (não havia depósitos confirmados para estornar).`)
+        } else {
+          toast.aviso(`${nome} removido(a) da meta. Os depósitos foram mantidos.`)
+        }
+      } catch (err) {
+        setErroParticipante(err.message || 'Erro ao remover participante.')
+        setConfirmacao(null)
+        setDesfazerDepositos(false)
+      } finally {
+        setRemovendoId(null)
+      }
     }
-    setErro('')
-    setCancelando(true)
-    try {
-      const atualizada = await metaApi.cancelar(metaId)
-      setMeta(atualizada)
-      toast.aviso('Meta cancelada.')
-    } catch (err) {
-      setErro(err.message || 'Erro ao cancelar meta.')
-    } finally {
-      setCancelando(false)
+
+    if (confirmacao.tipo === 'cancelarMeta') {
+      setErro('')
+      setCancelando(true)
+      try {
+        const atualizada = await metaApi.cancelar(metaId)
+        setMeta(atualizada)
+        toast.aviso('Meta cancelada.')
+        setConfirmacao(null)
+      } catch (err) {
+        setErro(err.message || 'Erro ao cancelar meta.')
+        setConfirmacao(null)
+      } finally {
+        setCancelando(false)
+      }
     }
+  }
+
+  function handleExportarPdf() {
+    window.print()
   }
 
   if (carregando) {
@@ -247,51 +389,120 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
         !idsNaMeta.has(p.email)
     )
 
+  const anosDisponiveis = []
+  for (let a = hoje.getFullYear() + 1; a >= hoje.getFullYear() - 3; a--) {
+    anosDisponiveis.push(a)
+  }
+
+  const nomeMesSelecionado = MESES.find((m) => m.valor === mesExtrato)?.label || mesExtrato
+
   return (
-    <div style={styles.page}>
-      <div style={styles.container}>
-        <div style={styles.topBar}>
+    <div style={styles.page} className="meta-detalhe-page">
+      <style>{`
+        @media print {
+          body {
+            background: #ffffff !important;
+            color: #0f172a !important;
+          }
+          .no-print {
+            display: none !important;
+          }
+          .meta-detalhe-page {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            padding: 0 !important;
+          }
+          .print-card {
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            color: #0f172a !important;
+            break-inside: avoid;
+          }
+          .print-card h1,
+          .print-card h2,
+          .print-card strong,
+          .print-card td,
+          .print-card th {
+            color: #0f172a !important;
+          }
+          .print-muted {
+            color: #475569 !important;
+          }
+          .comprovante-overlay {
+            position: static !important;
+            background: #ffffff !important;
+            backdrop-filter: none !important;
+            padding: 0 !important;
+          }
+          .comprovante-modal {
+            max-width: 100% !important;
+            box-shadow: none !important;
+            border: 1px solid #cbd5e1 !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+          }
+          .comprovante-modal * {
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+          }
+        }
+      `}</style>
+
+      <div
+        style={styles.container}
+        className={comprovanteEstorno ? 'no-print' : undefined}
+      >
+        <div style={styles.topBar} className="no-print">
           <button type="button" onClick={onVoltar} style={styles.backBtn}>
             ← Voltar para metas
           </button>
-          {meta.status !== 'CANCELADA' && (
+          <div style={styles.topActions}>
             <button
               type="button"
-              disabled={cancelando}
-              onClick={handleCancelarMeta}
-              style={styles.cancelBtn}
+              onClick={handleExportarPdf}
+              style={styles.pdfBtn}
             >
-              {cancelando ? 'Cancelando...' : 'Cancelar meta'}
+              Exportar PDF
             </button>
-          )}
+            {meta.status !== 'CANCELADA' && (
+              <button
+                type="button"
+                disabled={cancelando}
+                onClick={handleCancelarMeta}
+                style={styles.cancelBtn}
+              >
+                {cancelando ? 'Cancelando...' : 'Cancelar meta'}
+              </button>
+            )}
+          </div>
         </div>
 
-        {erro && <div style={styles.erro}>{erro}</div>}
+        {erro && <div style={styles.erro} className="no-print">{erro}</div>}
 
-        <div style={styles.resumoCard}>
+        <div style={styles.resumoCard} className="print-card">
           <div style={styles.resumoHeader}>
             <div>
               <h1 style={styles.title}>{meta.titulo}</h1>
-              <p style={styles.pix}>Chave PIX: {meta.chavePix}</p>
+              <p style={styles.pix} className="print-muted">Chave PIX: {meta.chavePix}</p>
             </div>
             <span style={styles.badge}>{meta.status}</span>
           </div>
 
           <div style={styles.metricas}>
             <div>
-              <span style={styles.metricaLabel}>Acumulado</span>
+              <span style={styles.metricaLabel} className="print-muted">Acumulado</span>
               <strong style={styles.metricaVerde}>
                 {formatarMoeda(meta.valorAcumulado)}
               </strong>
             </div>
             <div>
-              <span style={styles.metricaLabel}>Valor Alvo</span>
+              <span style={styles.metricaLabel} className="print-muted">Valor Alvo</span>
               <strong style={styles.metricaValor}>
                 {formatarMoeda(meta.valorAlvo)}
               </strong>
             </div>
             <div>
-              <span style={styles.metricaLabel}>Progresso</span>
+              <span style={styles.metricaLabel} className="print-muted">Progresso</span>
               <strong style={styles.metricaValor}>
                 {formatarPercentual(percentual)} ({meta.linhasConfirmadas}/{meta.totalLinhas})
               </strong>
@@ -303,7 +514,7 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
           </div>
         </div>
 
-        <div style={styles.participantesCard}>
+        <div style={styles.participantesCard} className="no-print">
           <div style={styles.participantesHeader}>
             <h2 style={styles.participantesTitle}>
               Participantes ({participantes.length})
@@ -312,11 +523,27 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
 
           {participantes.length > 0 && (
             <div style={styles.participantesLista}>
-              {participantes.map((p, index) => (
-                <span key={p.id || p.usuarioId || index} style={styles.participanteBadge}>
-                  {p.nome || p.username || p.email || p.usuarioId}
-                </span>
-              ))}
+              {participantes.map((p, index) => {
+                const participanteId = p.usuarioId || p.id
+                const ehDono = participanteId === meta.donoId
+                const emRemocao = removendoId === participanteId
+                return (
+                  <span key={participanteId || index} style={styles.participanteBadge}>
+                    <span>{p.nome || p.username || p.email || p.usuarioId}</span>
+                    {meta.status !== 'CANCELADA' && participanteId && !ehDono && (
+                      <button
+                        type="button"
+                        disabled={emRemocao}
+                        onClick={() => handleRemoverParticipante(p)}
+                        style={styles.removeParticipanteBtn}
+                        title="Remover participante"
+                      >
+                        {emRemocao ? '…' : '×'}
+                      </button>
+                    )}
+                  </span>
+                )
+              })}
             </div>
           )}
 
@@ -340,7 +567,6 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
                 </button>
               </form>
 
-              {/* Parceiros aceitos com adição em 1 clique */}
               {parceirosDisponiveis.length > 0 && (
                 <div style={styles.subSection}>
                   <span style={styles.subLabel}>Adicionar parceiro com 1 clique:</span>
@@ -362,7 +588,6 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
                 </div>
               )}
 
-              {/* Convidar via WhatsApp vinculado a esta meta */}
               <div style={styles.subSection}>
                 <span style={styles.subLabel}>Convidar para esta meta via WhatsApp:</span>
                 <form onSubmit={handleConvidarWhatsapp} style={styles.participanteForm}>
@@ -402,7 +627,134 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
           {erroParticipante && <div style={styles.msgErro}>{erroParticipante}</div>}
         </div>
 
-        <section style={styles.section}>
+        {/* Extrato Mensal (Auditoria) */}
+        <section style={styles.extratoCard} className="print-card">
+          <div style={styles.extratoHeader}>
+            <div>
+              <h2 style={styles.sectionTitle}>
+                Extrato Mensal — {nomeMesSelecionado}/{anoExtrato}
+              </h2>
+              <p style={styles.extratoSub} className="print-muted">
+                Histórico de depósitos confirmados e desfeitos registrado na auditoria.
+              </p>
+            </div>
+
+            <div style={styles.extratoFiltros} className="no-print">
+              <select
+                value={mesExtrato}
+                onChange={(e) => setMesExtrato(Number(e.target.value))}
+                style={styles.select}
+              >
+                {MESES.map((m) => (
+                  <option key={m.valor} value={m.valor}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={anoExtrato}
+                onChange={(e) => setAnoExtrato(Number(e.target.value))}
+                style={styles.select}
+              >
+                {anosDisponiveis.map((ano) => (
+                  <option key={ano} value={ano}>
+                    {ano}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {erroExtrato && <div style={styles.msgErro}>{erroExtrato}</div>}
+
+          {carregandoExtrato ? (
+            <p style={styles.extratoEstado}>Carregando extrato...</p>
+          ) : extrato ? (
+            <>
+              <div style={styles.extratoResumoGrid}>
+                <div style={styles.extratoResumoItem} className="print-card">
+                  <span style={styles.metricaLabel} className="print-muted">
+                    Confirmado ({extrato.quantidadeConfirmados})
+                  </span>
+                  <strong style={styles.metricaVerde}>
+                    {formatarMoeda(extrato.totalConfirmado)}
+                  </strong>
+                </div>
+                <div style={styles.extratoResumoItem} className="print-card">
+                  <span style={styles.metricaLabel} className="print-muted">
+                    Desfeito ({extrato.quantidadeDesfeitos})
+                  </span>
+                  <strong style={styles.metricaVermelha}>
+                    {formatarMoeda(extrato.totalDesfeito)}
+                  </strong>
+                </div>
+                <div style={styles.extratoResumoItem} className="print-card">
+                  <span style={styles.metricaLabel} className="print-muted">
+                    Saldo Líquido do Mês
+                  </span>
+                  <strong style={styles.metricaValor}>
+                    {formatarMoeda(extrato.saldoLiquido)}
+                  </strong>
+                </div>
+              </div>
+
+              {extrato.itens && extrato.itens.length > 0 ? (
+                <div style={styles.tableWrapper}>
+                  <table style={styles.table}>
+                    <thead>
+                      <tr>
+                        <th style={styles.th}>Data/Hora</th>
+                        <th style={styles.th}>Linha</th>
+                        <th style={styles.th}>Participante</th>
+                        <th style={styles.th}>Ação</th>
+                        <th style={{ ...styles.th, textAlign: 'right' }}>Valor</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {extrato.itens.map((item) => {
+                        const confirmado = item.acao === 'DEPOSITO_CONFIRMADO'
+                        return (
+                          <tr key={item.id} style={styles.tr}>
+                            <td style={styles.td}>{formatarDataHora(item.ocorridoEm)}</td>
+                            <td style={styles.td}>#{item.linhaNumero}</td>
+                            <td style={styles.td}>{item.usuarioNome || 'Usuário'}</td>
+                            <td style={styles.td}>
+                              <span
+                                style={
+                                  confirmado
+                                    ? styles.acaoConfirmado
+                                    : styles.acaoDesfeito
+                                }
+                              >
+                                {confirmado ? 'Confirmado' : 'Desfeito'}
+                              </span>
+                            </td>
+                            <td
+                              style={{
+                                ...styles.td,
+                                textAlign: 'right',
+                                fontWeight: 600,
+                                color: confirmado ? '#10b981' : '#fca5a5',
+                              }}
+                            >
+                              {confirmado ? '+' : '-'} {formatarMoeda(item.valor)}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p style={styles.extratoEstado}>
+                  Nenhuma movimentação registrada em {nomeMesSelecionado}/{anoExtrato}.
+                </p>
+              )}
+            </>
+          ) : null}
+        </section>
+
+        <section style={styles.section} className="no-print">
           <h2 style={styles.sectionTitle}>Tabela Progressiva</h2>
           <p style={styles.sectionHint}>
             Clique em uma célula para confirmar o depósito. Clique novamente se precisar desfazer.
@@ -416,6 +768,126 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
           />
         </section>
       </div>
+
+      <ModalConfirmacao
+        aberto={Boolean(confirmacao)}
+        titulo={confirmacao?.titulo}
+        mensagem={confirmacao?.mensagem}
+        textoConfirmar={
+          confirmacao?.tipo === 'removerParticipante' && desfazerDepositos
+            ? 'Remover e estornar depósitos'
+            : confirmacao?.textoConfirmar
+        }
+        carregando={Boolean(removendoId) || cancelando}
+        checkboxLabel={
+          confirmacao?.tipo === 'removerParticipante'
+            ? 'Também estornar e desfazer todos os depósitos confirmados por este participante (registra no extrato e gera comprovante em PDF).'
+            : undefined
+        }
+        checkboxMarcado={desfazerDepositos}
+        onCheckboxChange={setDesfazerDepositos}
+        onConfirmar={executarConfirmacao}
+        onCancelar={() => {
+          setConfirmacao(null)
+          setDesfazerDepositos(false)
+        }}
+      />
+
+      {comprovanteEstorno && (
+        <div
+          style={styles.comprovanteOverlay}
+          className="comprovante-overlay"
+          onClick={() => setComprovanteEstorno(null)}
+        >
+          <div
+            style={styles.comprovanteModal}
+            className="comprovante-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={styles.comprovanteHeader}>
+              <div>
+                <h2 style={styles.comprovanteTitulo}>Comprovante de Estorno</h2>
+                <p style={styles.comprovanteSub}>
+                  Metas Família — Devolução de depósitos por remoção de participante
+                </p>
+              </div>
+              <span style={styles.comprovanteBadge}>ESTORNADO</span>
+            </div>
+
+            <div style={styles.comprovanteInfoGrid}>
+              <div>
+                <span style={styles.metricaLabel}>Meta</span>
+                <strong>{comprovanteEstorno.metaTitulo}</strong>
+              </div>
+              <div>
+                <span style={styles.metricaLabel}>Chave PIX</span>
+                <strong>{comprovanteEstorno.chavePix || '-'}</strong>
+              </div>
+              <div>
+                <span style={styles.metricaLabel}>Participante removido</span>
+                <strong>{comprovanteEstorno.participanteNome}</strong>
+              </div>
+              <div>
+                <span style={styles.metricaLabel}>Responsável</span>
+                <strong>{comprovanteEstorno.donoNome || '-'}</strong>
+              </div>
+              <div>
+                <span style={styles.metricaLabel}>Data / Hora</span>
+                <strong>{formatarDataHora(comprovanteEstorno.estornadoEm)}</strong>
+              </div>
+              <div>
+                <span style={styles.metricaLabel}>Quantidade de depósitos</span>
+                <strong>{comprovanteEstorno.quantidadeEstornos}</strong>
+              </div>
+            </div>
+
+            <div style={styles.tableWrapper}>
+              <table style={styles.table}>
+                <thead>
+                  <tr>
+                    <th style={styles.th}>Linha estornada</th>
+                    <th style={{ ...styles.th, textAlign: 'right' }}>Valor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {comprovanteEstorno.itensEstornados.map((item) => (
+                    <tr key={item.linhaNumero} style={styles.tr}>
+                      <td style={styles.td}>#{item.linhaNumero}</td>
+                      <td style={{ ...styles.td, textAlign: 'right', fontWeight: 600 }}>
+                        {formatarMoeda(item.valor)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={styles.comprovanteTotalBox}>
+              <span>Total a devolver / estornado</span>
+              <strong style={styles.comprovanteTotalValor}>
+                {formatarMoeda(comprovanteEstorno.totalEstornado)}
+              </strong>
+            </div>
+
+            <div style={styles.comprovanteAcoes} className="no-print">
+              <button
+                type="button"
+                onClick={() => setComprovanteEstorno(null)}
+                style={styles.backBtn}
+              >
+                Fechar
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                style={styles.pdfBtn}
+              >
+                Imprimir / Salvar PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -440,6 +912,12 @@ const styles = {
     gap: '1rem',
     flexWrap: 'wrap',
   },
+  topActions: {
+    display: 'flex',
+    gap: '0.6rem',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
   backBtn: {
     padding: '0.55rem 0.95rem',
     borderRadius: '8px',
@@ -449,6 +927,16 @@ const styles = {
     cursor: 'pointer',
     fontWeight: 600,
     fontSize: '0.9rem',
+  },
+  pdfBtn: {
+    padding: '0.55rem 0.95rem',
+    borderRadius: '8px',
+    border: '1px solid rgba(56, 189, 248, 0.5)',
+    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    color: '#7dd3fc',
+    cursor: 'pointer',
+    fontWeight: 600,
+    fontSize: '0.85rem',
   },
   cancelBtn: {
     padding: '0.55rem 0.95rem',
@@ -509,6 +997,10 @@ const styles = {
     color: '#10b981',
     fontSize: '1.3rem',
   },
+  metricaVermelha: {
+    color: '#f87171',
+    fontSize: '1.3rem',
+  },
   metricaValor: {
     color: '#f8fafc',
     fontSize: '1.15rem',
@@ -531,7 +1023,7 @@ const styles = {
     border: '1px solid #334155',
     borderRadius: '12px',
     padding: '1.25rem 1.5rem',
-    marginBottom: '2rem',
+    marginBottom: '1.25rem',
   },
   participantesHeader: {
     marginBottom: '0.75rem',
@@ -548,12 +1040,25 @@ const styles = {
     marginBottom: '1rem',
   },
   participanteBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.4rem',
     padding: '0.3rem 0.7rem',
     borderRadius: '999px',
     backgroundColor: '#0f172a',
     border: '1px solid #334155',
     color: '#cbd5e1',
     fontSize: '0.82rem',
+  },
+  removeParticipanteBtn: {
+    border: 'none',
+    background: 'transparent',
+    color: '#f87171',
+    fontSize: '1rem',
+    lineHeight: 1,
+    cursor: 'pointer',
+    padding: 0,
+    fontWeight: 700,
   },
   participanteForm: {
     display: 'flex',
@@ -595,6 +1100,16 @@ const styles = {
     color: '#f8fafc',
     fontSize: '0.9rem',
     outline: 'none',
+  },
+  select: {
+    padding: '0.5rem 0.75rem',
+    borderRadius: '8px',
+    border: '1px solid #475569',
+    backgroundColor: '#0f172a',
+    color: '#f8fafc',
+    fontSize: '0.88rem',
+    outline: 'none',
+    cursor: 'pointer',
   },
   addBtn: {
     padding: '0.65rem 1.15rem',
@@ -643,6 +1158,90 @@ const styles = {
     fontWeight: 600,
     cursor: 'pointer',
   },
+  extratoCard: {
+    backgroundColor: '#1e293b',
+    border: '1px solid #334155',
+    borderRadius: '12px',
+    padding: '1.25rem 1.5rem',
+    marginBottom: '2rem',
+  },
+  extratoHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: '1rem',
+    flexWrap: 'wrap',
+    marginBottom: '1rem',
+  },
+  extratoSub: {
+    margin: '0.25rem 0 0',
+    color: '#94a3b8',
+    fontSize: '0.84rem',
+  },
+  extratoFiltros: {
+    display: 'flex',
+    gap: '0.5rem',
+    flexWrap: 'wrap',
+  },
+  extratoResumoGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+    gap: '0.85rem',
+    marginBottom: '1.15rem',
+  },
+  extratoResumoItem: {
+    backgroundColor: '#0f172a',
+    border: '1px solid #334155',
+    borderRadius: '10px',
+    padding: '0.85rem 1rem',
+  },
+  tableWrapper: {
+    overflowX: 'auto',
+  },
+  table: {
+    width: '100%',
+    borderCollapse: 'collapse',
+    fontSize: '0.88rem',
+  },
+  th: {
+    textAlign: 'left',
+    padding: '0.65rem 0.75rem',
+    borderBottom: '1px solid #334155',
+    color: '#94a3b8',
+    fontWeight: 600,
+    whiteSpace: 'nowrap',
+  },
+  tr: {
+    borderBottom: '1px solid rgba(51, 65, 85, 0.6)',
+  },
+  td: {
+    padding: '0.65rem 0.75rem',
+    color: '#e2e8f0',
+    whiteSpace: 'nowrap',
+  },
+  acaoConfirmado: {
+    display: 'inline-block',
+    padding: '0.18rem 0.55rem',
+    borderRadius: '999px',
+    fontSize: '0.75rem',
+    fontWeight: 700,
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    color: '#6ee7b7',
+  },
+  acaoDesfeito: {
+    display: 'inline-block',
+    padding: '0.18rem 0.55rem',
+    borderRadius: '999px',
+    fontSize: '0.75rem',
+    fontWeight: 700,
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    color: '#fca5a5',
+  },
+  extratoEstado: {
+    color: '#94a3b8',
+    fontSize: '0.9rem',
+    margin: '0.5rem 0 0',
+  },
   msgErro: {
     marginTop: '0.65rem',
     color: '#fca5a5',
@@ -672,5 +1271,88 @@ const styles = {
     border: '1px solid #ef4444',
     color: '#fca5a5',
     marginBottom: '1.25rem',
+  },
+  comprovanteOverlay: {
+    position: 'fixed',
+    inset: 0,
+    backgroundColor: 'rgba(2, 6, 23, 0.78)',
+    backdropFilter: 'blur(4px)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '1rem',
+    zIndex: 1100,
+  },
+  comprovanteModal: {
+    width: '100%',
+    maxWidth: '620px',
+    maxHeight: '90vh',
+    overflowY: 'auto',
+    backgroundColor: '#1e293b',
+    border: '1px solid #334155',
+    borderRadius: '14px',
+    padding: '1.5rem',
+    boxShadow: '0 24px 60px rgba(0, 0, 0, 0.5)',
+    color: '#f8fafc',
+  },
+  comprovanteHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: '1rem',
+    marginBottom: '1.25rem',
+    flexWrap: 'wrap',
+  },
+  comprovanteTitulo: {
+    margin: 0,
+    fontSize: '1.3rem',
+  },
+  comprovanteSub: {
+    margin: '0.25rem 0 0',
+    color: '#94a3b8',
+    fontSize: '0.85rem',
+  },
+  comprovanteBadge: {
+    fontSize: '0.72rem',
+    fontWeight: 700,
+    padding: '0.25rem 0.65rem',
+    borderRadius: '999px',
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    color: '#fca5a5',
+    border: '1px solid rgba(239, 68, 68, 0.4)',
+  },
+  comprovanteInfoGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+    gap: '0.9rem',
+    padding: '1rem',
+    borderRadius: '10px',
+    backgroundColor: '#0f172a',
+    border: '1px solid #334155',
+    marginBottom: '1.1rem',
+    fontSize: '0.88rem',
+  },
+  comprovanteTotalBox: {
+    marginTop: '1rem',
+    padding: '0.95rem 1.1rem',
+    borderRadius: '10px',
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    border: '1px solid rgba(239, 68, 68, 0.35)',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '1rem',
+    fontSize: '0.95rem',
+    fontWeight: 600,
+  },
+  comprovanteTotalValor: {
+    color: '#f87171',
+    fontSize: '1.25rem',
+  },
+  comprovanteAcoes: {
+    marginTop: '1.25rem',
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: '0.65rem',
   },
 }

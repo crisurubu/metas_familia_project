@@ -13,4 +13,6 @@ public interface ConviteRepository {
     Optional<Convite> buscarPorToken(String token);
 
     List<Convite> listarPorRemetente(UUID remetenteId);
+
+    List<Convite> listarRecebidosPendentes(String email, String telefone);
 }

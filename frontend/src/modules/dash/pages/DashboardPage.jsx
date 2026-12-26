@@ -1,9 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../identity/context/AuthContext'
 import { useToast } from '../../../shared/context/ToastContext'
 import { metaApi } from '../../goal/api/metaApi'
 import { CriarMetaModal } from '../../goal/components/CriarMetaModal'
 import { MetaCard } from '../components/MetaCard'
+
+const ABAS = [
+  { id: 'ATIVAS', label: 'Ativas' },
+  { id: 'CONCLUIDAS', label: 'Concluídas' },
+  { id: 'CANCELADAS', label: 'Canceladas' },
+  { id: 'TODAS', label: 'Todas' },
+]
 
 export function DashboardPage({ onSelecionarMeta, onAbrirParceiros }) {
   const { usuario, logout } = useAuth()
@@ -13,6 +20,10 @@ export function DashboardPage({ onSelecionarMeta, onAbrirParceiros }) {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [modalAberto, setModalAberto] = useState(false)
+
+  // Estados de abas e busca
+  const [abaAtiva, setAbaAtiva] = useState('ATIVAS')
+  const [busca, setBusca] = useState('')
 
   const carregarMetas = useCallback(async () => {
     setCarregando(true)
@@ -44,6 +55,37 @@ export function DashboardPage({ onSelecionarMeta, onAbrirParceiros }) {
     }
   }
 
+  // Contadores para cada aba
+  const contadores = useMemo(() => {
+    const ativas = metas.filter((m) => m.status === 'ATIVA' || (!m.status && true)).length
+    const concluidas = metas.filter((m) => m.status === 'CONCLUIDA').length
+    const canceladas = metas.filter((m) => m.status === 'CANCELADA').length
+    return {
+      ATIVAS: ativas,
+      CONCLUIDAS: concluidas,
+      CANCELADAS: canceladas,
+      TODAS: metas.length,
+    }
+  }, [metas])
+
+  // Lista filtrada por aba + termo de busca
+  const metasFiltradas = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
+
+    return metas.filter((meta) => {
+      const bateAba =
+        abaAtiva === 'TODAS' ||
+        (abaAtiva === 'ATIVAS' && meta.status === 'ATIVA') ||
+        (abaAtiva === 'CONCLUIDAS' && meta.status === 'CONCLUIDA') ||
+        (abaAtiva === 'CANCELADAS' && meta.status === 'CANCELADA')
+
+      if (!bateAba) return false
+      if (!termo) return true
+
+      return (meta.titulo || '').toLowerCase().includes(termo)
+    })
+  }, [metas, abaAtiva, busca])
+
   return (
     <div style={styles.page}>
       <header style={styles.header}>
@@ -68,6 +110,57 @@ export function DashboardPage({ onSelecionarMeta, onAbrirParceiros }) {
       <main style={styles.main}>
         {erro && <div style={styles.erro}>{erro}</div>}
 
+        {!carregando && metas.length > 0 && (
+          <div style={styles.toolbar}>
+            <div style={styles.tabs}>
+              {ABAS.map((aba) => {
+                const ativa = abaAtiva === aba.id
+                return (
+                  <button
+                    key={aba.id}
+                    type="button"
+                    onClick={() => setAbaAtiva(aba.id)}
+                    style={{
+                      ...styles.tabBtn,
+                      ...(ativa ? styles.tabBtnAtiva : {}),
+                    }}
+                  >
+                    {aba.label}
+                    <span
+                      style={{
+                        ...styles.tabCount,
+                        ...(ativa ? styles.tabCountAtiva : {}),
+                      }}
+                    >
+                      {contadores[aba.id] ?? 0}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div style={styles.searchWrapper}>
+              <input
+                type="text"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar meta pelo título..."
+                style={styles.searchInput}
+              />
+              {busca && (
+                <button
+                  type="button"
+                  onClick={() => setBusca('')}
+                  style={styles.clearBtn}
+                  title="Limpar busca"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {carregando ? (
           <p style={styles.estado}>Carregando suas metas...</p>
         ) : metas.length === 0 ? (
@@ -77,9 +170,25 @@ export function DashboardPage({ onSelecionarMeta, onAbrirParceiros }) {
               Criar primeira meta
             </button>
           </div>
+        ) : metasFiltradas.length === 0 ? (
+          <div style={styles.vazio}>
+            <p style={styles.vazioTexto}>
+              Nenhuma meta encontrada para o filtro selecionado.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setAbaAtiva('TODAS')
+                setBusca('')
+              }}
+              style={styles.secondaryBtn}
+            >
+              Ver todas as metas
+            </button>
+          </div>
         ) : (
           <div style={styles.grid}>
-            {metas.map((meta) => (
+            {metasFiltradas.map((meta) => (
               <MetaCard key={meta.id} meta={meta} onAbrir={onSelecionarMeta} />
             ))}
           </div>
@@ -148,6 +257,16 @@ const styles = {
     fontSize: '0.9rem',
     cursor: 'pointer',
   },
+  secondaryBtn: {
+    padding: '0.6rem 1.1rem',
+    borderRadius: '8px',
+    border: '1px solid #475569',
+    backgroundColor: '#0f172a',
+    color: '#e2e8f0',
+    fontWeight: 600,
+    fontSize: '0.9rem',
+    cursor: 'pointer',
+  },
   logoutBtn: {
     padding: '0.6rem 1rem',
     borderRadius: '8px',
@@ -162,6 +281,78 @@ const styles = {
     maxWidth: '1100px',
     margin: '0 auto',
     padding: '2rem 1.25rem',
+  },
+  toolbar: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '1rem',
+    flexWrap: 'wrap',
+    marginBottom: '1.5rem',
+  },
+  tabs: {
+    display: 'flex',
+    gap: '0.5rem',
+    flexWrap: 'wrap',
+  },
+  tabBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.45rem',
+    padding: '0.5rem 0.9rem',
+    borderRadius: '8px',
+    border: '1px solid #334155',
+    backgroundColor: '#1e293b',
+    color: '#cbd5e1',
+    fontSize: '0.88rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  tabBtnAtiva: {
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderColor: '#10b981',
+    color: '#6ee7b7',
+  },
+  tabCount: {
+    padding: '0.1rem 0.45rem',
+    borderRadius: '999px',
+    backgroundColor: '#0f172a',
+    color: '#94a3b8',
+    fontSize: '0.75rem',
+    fontWeight: 700,
+  },
+  tabCountAtiva: {
+    backgroundColor: '#10b981',
+    color: '#0f172a',
+  },
+  searchWrapper: {
+    position: 'relative',
+    flex: '1 1 240px',
+    maxWidth: '320px',
+  },
+  searchInput: {
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: '0.55rem 2rem 0.55rem 0.85rem',
+    borderRadius: '8px',
+    border: '1px solid #334155',
+    backgroundColor: '#1e293b',
+    color: '#f8fafc',
+    fontSize: '0.88rem',
+    outline: 'none',
+  },
+  clearBtn: {
+    position: 'absolute',
+    right: '0.5rem',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    border: 'none',
+    background: 'transparent',
+    color: '#94a3b8',
+    fontSize: '1.1rem',
+    cursor: 'pointer',
+    lineHeight: 1,
+    padding: '0.1rem 0.3rem',
   },
   grid: {
     display: 'grid',

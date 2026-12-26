@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -52,6 +53,13 @@ public class MetaRepositoryAdapter implements MetaRepository {
     }
 
     private void atualizarParticipantes(MetaEntity metaEntity, List<ParticipanteMeta> participantesDomain) {
+        Set<UUID> idsNoDominio = participantesDomain.stream()
+                .map(ParticipanteMeta::getId)
+                .collect(Collectors.toSet());
+
+        // Dispara o DELETE no PostgreSQL graças ao orphanRemoval = true
+        metaEntity.getParticipantes().removeIf(pEntity -> !idsNoDominio.contains(pEntity.getId()));
+
         Map<UUID, ParticipanteMetaEntity> existentes = metaEntity.getParticipantes().stream()
                 .collect(Collectors.toMap(ParticipanteMetaEntity::getId, Function.identity()));
 

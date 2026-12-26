@@ -52,6 +52,13 @@ public class ConviteController {
         return ResponseEntity.ok(conviteService.listarEnviados(usuarioId));
     }
 
+    @GetMapping("/recebidos")
+    @Operation(summary = "Listar convites pendentes recebidos pelo usuário autenticado")
+    public ResponseEntity<List<ConviteResponse>> listarRecebidos(Authentication authentication) {
+        UUID usuarioId = (UUID) authentication.getPrincipal();
+        return ResponseEntity.ok(conviteService.listarRecebidos(usuarioId));
+    }
+
     @GetMapping("/{token}")
     @Operation(summary = "Consultar detalhes de um convite pelo token (rota pública)")
     public ResponseEntity<ConviteResponse> buscarPorToken(@PathVariable String token) {
