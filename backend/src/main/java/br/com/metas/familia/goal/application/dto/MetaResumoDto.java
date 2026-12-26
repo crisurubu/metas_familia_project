@@ -2,11 +2,14 @@ package br.com.metas.familia.goal.application.dto;
 
 import br.com.metas.familia.goal.domain.model.LinhaMeta;
 import br.com.metas.familia.goal.domain.model.Meta;
+import br.com.metas.familia.goal.domain.model.enums.FrequenciaMeta;
 import br.com.metas.familia.goal.domain.model.enums.StatusMeta;
+import br.com.metas.familia.goal.domain.model.enums.TipoMeta;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -23,6 +26,10 @@ public record MetaResumoDto(
         int totalLinhas,
         long linhasConfirmadas,
         StatusMeta status,
+        TipoMeta tipoMeta,
+        LocalDate dataAlvo,
+        FrequenciaMeta frequencia,
+        boolean valorDivididoPorParticipante,
         Instant criadoEm
 ) {
     public record ParticipanteDto(UUID usuarioId, String nome) {}
@@ -48,6 +55,10 @@ public record MetaResumoDto(
                 meta.getLinhas().size(),
                 confirmadas,
                 meta.getStatus(),
+                meta.getTipoMeta(),
+                meta.getDataAlvo(),
+                meta.getFrequencia(),
+                meta.isValorDivididoPorParticipante(),
                 meta.getCriadoEm()
         );
     }

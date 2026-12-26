@@ -65,7 +65,7 @@ public class MetaController {
     }
 
     @PostMapping
-    @Operation(summary = "Criar nova meta com tabela progressiva")
+    @Operation(summary = "Criar nova meta (progressiva, parcelada por prazo ou divisão igual)")
     public ResponseEntity<MetaDetalheDto> criar(
             @Valid @RequestBody CriarMetaRequest request,
             Authentication authentication
@@ -75,7 +75,11 @@ public class MetaController {
                 donoId,
                 request.titulo(),
                 request.chavePix(),
-                request.valorAlvo()
+                request.valorAlvo(),
+                request.tipoMeta(),
+                request.dataAlvo(),
+                request.frequencia(),
+                request.valorDivididoPorParticipante()
         );
         MetaDetalheDto criada = criarMetaService.executar(command);
         return ResponseEntity.status(HttpStatus.CREATED).body(criada);

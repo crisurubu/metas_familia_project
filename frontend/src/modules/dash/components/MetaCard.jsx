@@ -1,5 +1,39 @@
 import { formatarMoeda, formatarPercentual } from '../../../shared/utils/formatadores'
 
+const TIPOS_META = {
+  PROGRESSIVA: {
+    label: 'Progressiva',
+    cor: '#38bdf8',
+    bg: 'rgba(56, 189, 248, 0.14)',
+    borda: 'rgba(56, 189, 248, 0.35)',
+  },
+  PARCELADA_POR_PRAZO: {
+    label: 'Parcelada por Prazo',
+    cor: '#fbbf24',
+    bg: 'rgba(251, 191, 36, 0.14)',
+    borda: 'rgba(251, 191, 36, 0.35)',
+  },
+  DIVISAO_IGUAL: {
+    label: 'Divisão Igual',
+    cor: '#c084fc',
+    bg: 'rgba(192, 132, 252, 0.14)',
+    borda: 'rgba(192, 132, 252, 0.35)',
+  },
+}
+
+const FREQUENCIAS_LABEL = {
+  MENSAL: 'Mensal',
+  QUINZENAL: 'Quinzenal',
+  SEMANAL: 'Semanal',
+}
+
+function formatarDataCurta(dataIso) {
+  if (!dataIso) return null
+  const [ano, mes, dia] = String(dataIso).split('T')[0].split('-')
+  if (!ano || !mes || !dia) return dataIso
+  return `${dia}/${mes}/${ano}`
+}
+
 export function MetaCard({ meta, onAbrir }) {
   const percentual = Math.min(100, Number(meta.percentualConcluido || 0))
   const participantes = meta.participantes || []
@@ -9,6 +43,13 @@ export function MetaCard({ meta, onAbrir }) {
     meta.dono?.nome ||
     meta.dono?.username ||
     '—'
+
+  const tipoKey = meta.tipoMeta || 'PROGRESSIVA'
+  const tipoInfo = TIPOS_META[tipoKey] || TIPOS_META.PROGRESSIVA
+  const dataAlvoFormatada = formatarDataCurta(meta.dataAlvo)
+  const frequenciaLabel = FREQUENCIAS_LABEL[meta.frequencia] || null
+  const ehParcelada = tipoKey === 'PARCELADA_POR_PRAZO'
+  const ehDividida = Boolean(meta.valorDivididoPorParticipante) || tipoKey === 'DIVISAO_IGUAL'
 
   return (
     <div style={styles.card} onClick={() => onAbrir(meta.id)}>
@@ -26,6 +67,37 @@ export function MetaCard({ meta, onAbrir }) {
         >
           {meta.status}
         </span>
+      </div>
+
+      <div style={styles.tipoRow}>
+        <span
+          style={{
+            ...styles.tipoBadge,
+            color: tipoInfo.cor,
+            backgroundColor: tipoInfo.bg,
+            border: `1px solid ${tipoInfo.borda}`,
+          }}
+        >
+          {tipoInfo.label}
+        </span>
+
+        {ehParcelada && dataAlvoFormatada && (
+          <span style={styles.metaInfoChip}>
+            Até {dataAlvoFormatada}
+          </span>
+        )}
+
+        {ehParcelada && frequenciaLabel && (
+          <span style={styles.metaInfoChip}>
+            {frequenciaLabel}
+          </span>
+        )}
+
+        {ehDividida && (
+          <span style={styles.metaInfoChip}>
+            Valor dividido
+          </span>
+        )}
       </div>
 
       <div style={styles.valores}>
@@ -72,7 +144,8 @@ export function MetaCard({ meta, onAbrir }) {
 
       <div style={styles.footer}>
         <span style={styles.footerText}>
-          {meta.linhasConfirmadas} / {meta.totalLinhas} depósitos
+          {meta.linhasConfirmadas} / {meta.totalLinhas}{' '}
+          {ehParcelada ? 'parcelas' : tipoKey === 'DIVISAO_IGUAL' ? 'cotas' : 'depósitos'}
         </span>
         <span style={styles.footerPercent}>{formatarPercentual(percentual)}</span>
       </div>
@@ -90,7 +163,7 @@ const styles = {
     transition: 'border-color 0.2s, transform 0.15s',
     display: 'flex',
     flexDirection: 'column',
-    gap: '1rem',
+    gap: '0.85rem',
   },
   top: {
     display: 'flex',
@@ -102,6 +175,28 @@ const styles = {
     margin: 0,
     color: '#f8fafc',
     fontSize: '1.1rem',
+  },
+  tipoRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    flexWrap: 'wrap',
+  },
+  tipoBadge: {
+    fontSize: '0.7rem',
+    fontWeight: 700,
+    padding: '0.18rem 0.55rem',
+    borderRadius: '999px',
+    letterSpacing: '0.02em',
+  },
+  metaInfoChip: {
+    fontSize: '0.7rem',
+    fontWeight: 500,
+    padding: '0.18rem 0.5rem',
+    borderRadius: '999px',
+    backgroundColor: '#0f172a',
+    color: '#cbd5e1',
+    border: '1px solid #334155',
   },
   badge: {
     fontSize: '0.7rem',

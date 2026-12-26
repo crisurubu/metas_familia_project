@@ -23,6 +23,12 @@ const MESES = [
   { valor: 12, label: 'Dezembro' },
 ]
 
+const LABEL_FREQUENCIA = {
+  MENSAL: 'Mensal',
+  QUINZENAL: 'Quinzenal',
+  SEMANAL: 'Semanal',
+}
+
 function obterWsUrl() {
   const apiBase = import.meta.env.VITE_API_URL || window.location.origin
   const baseLimpa = apiBase.replace(/\/api\/?$/, '').replace(/\/+$/, '')
@@ -41,6 +47,16 @@ function formatarDataHora(isoString) {
     }).format(new Date(isoString))
   } catch {
     return isoString
+  }
+}
+
+function formatarDataCurta(isoDate) {
+  if (!isoDate) return ''
+  try {
+    const [ano, mes, dia] = isoDate.split('-')
+    return `${dia}/${mes}/${ano}`
+  } catch {
+    return isoDate
   }
 }
 
@@ -396,6 +412,14 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
 
   const nomeMesSelecionado = MESES.find((m) => m.valor === mesExtrato)?.label || mesExtrato
 
+  // Separa estornos agrupados dos itens avulsos para evitar duplicação
+  const estornosAgrupados = extrato?.estornosAgrupados || []
+  const idsEmLote = new Set(
+    estornosAgrupados.flatMap((lote) => (lote.itens || []).map((i) => i.id))
+  )
+  const itensRestantes = (extrato?.itens || []).filter((item) => !idsEmLote.has(item.id))
+  const temMovimentacoes = estornosAgrupados.length > 0 || itensRestantes.length > 0
+
   return (
     <div style={styles.page} className="meta-detalhe-page">
       <style>{`
@@ -485,7 +509,15 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
               <h1 style={styles.title}>{meta.titulo}</h1>
               <p style={styles.pix} className="print-muted">Chave PIX: {meta.chavePix}</p>
             </div>
-            <span style={styles.badge}>{meta.status}</span>
+            <div style={styles.badgesGroup}>
+              {meta.tipoMeta === 'PARCELADA_POR_PRAZO' && (
+                <span style={styles.badgeTipo}>
+                  Prazo{meta.dataAlvo ? ` · até ${formatarDataCurta(meta.dataAlvo)}` : ''}
+                  {meta.frequencia ? ` · ${LABEL_FREQUENCIA[meta.frequencia] || meta.frequencia}` : ''}
+                </span>
+              )}
+              <span style={styles.badge}>{meta.status}</span>
+            </div>
           </div>
 
           <div style={styles.metricas}>
@@ -698,53 +730,114 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
                 </div>
               </div>
 
-              {extrato.itens && extrato.itens.length > 0 ? (
-                <div style={styles.tableWrapper}>
-                  <table style={styles.table}>
-                    <thead>
-                      <tr>
-                        <th style={styles.th}>Data/Hora</th>
-                        <th style={styles.th}>Linha</th>
-                        <th style={styles.th}>Participante</th>
-                        <th style={styles.th}>Ação</th>
-                        <th style={{ ...styles.th, textAlign: 'right' }}>Valor</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {extrato.itens.map((item) => {
-                        const confirmado = item.acao === 'DEPOSITO_CONFIRMADO'
-                        return (
-                          <tr key={item.id} style={styles.tr}>
-                            <td style={styles.td}>{formatarDataHora(item.ocorridoEm)}</td>
-                            <td style={styles.td}>#{item.linhaNumero}</td>
-                            <td style={styles.td}>{item.usuarioNome || 'Usuário'}</td>
-                            <td style={styles.td}>
-                              <span
-                                style={
-                                  confirmado
-                                    ? styles.acaoConfirmado
-                                    : styles.acaoDesfeito
-                                }
-                              >
-                                {confirmado ? 'Confirmado' : 'Desfeito'}
+              {temMovimentacoes ? (
+                <>
+                  {estornosAgrupados.length > 0 && (
+                    <div style={styles.estornosLoteWrapper}>
+                      {estornosAgrupados.map((lote) => (
+                        <div
+                          key={lote.loteEstornoId}
+                          style={styles.estornoLoteCard}
+                          className="print-card"
+                        >
+                          <div style={styles.estornoLoteHeader}>
+                            <div>
+                              <span style={styles.estornoLoteBadge}>
+                                ESTORNO — {lote.parceiroNome || 'Parceiro'}
                               </span>
-                            </td>
-                            <td
-                              style={{
-                                ...styles.td,
-                                textAlign: 'right',
-                                fontWeight: 600,
-                                color: confirmado ? '#10b981' : '#fca5a5',
-                              }}
-                            >
-                              {confirmado ? '+' : '-'} {formatarMoeda(item.valor)}
-                            </td>
+                              <span style={styles.estornoLoteMeta} className="print-muted">
+                                {formatarDataHora(lote.ocorridoEm)} · {lote.quantidadeParcelas}{' '}
+                                {lote.quantidadeParcelas === 1 ? 'depósito' : 'depósitos'}
+                              </span>
+                            </div>
+                            <strong style={styles.estornoLoteTotal}>
+                              - {formatarMoeda(lote.valorTotalEstornado)}
+                            </strong>
+                          </div>
+
+                          <div style={styles.tableWrapper}>
+                            <table style={styles.table}>
+                              <tbody>
+                                {(lote.itens || []).map((item) => (
+                                  <tr key={item.id} style={styles.tr}>
+                                    <td style={{ ...styles.td, paddingLeft: '1.5rem' }}>
+                                      #{item.linhaNumero}
+                                    </td>
+                                    <td style={styles.td}>
+                                      {item.usuarioNome || lote.parceiroNome || 'Parceiro'}
+                                    </td>
+                                    <td style={styles.td}>
+                                      <span style={styles.acaoDesfeito}>Estornado</span>
+                                    </td>
+                                    <td
+                                      style={{
+                                        ...styles.td,
+                                        textAlign: 'right',
+                                        fontWeight: 600,
+                                        color: '#fca5a5',
+                                      }}
+                                    >
+                                      - {formatarMoeda(item.valor)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {itensRestantes.length > 0 && (
+                    <div style={styles.tableWrapper}>
+                      <table style={styles.table}>
+                        <thead>
+                          <tr>
+                            <th style={styles.th}>Data/Hora</th>
+                            <th style={styles.th}>Linha</th>
+                            <th style={styles.th}>Participante</th>
+                            <th style={styles.th}>Ação</th>
+                            <th style={{ ...styles.th, textAlign: 'right' }}>Valor</th>
                           </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                        </thead>
+                        <tbody>
+                          {itensRestantes.map((item) => {
+                            const confirmado = item.acao === 'DEPOSITO_CONFIRMADO'
+                            return (
+                              <tr key={item.id} style={styles.tr}>
+                                <td style={styles.td}>{formatarDataHora(item.ocorridoEm)}</td>
+                                <td style={styles.td}>#{item.linhaNumero}</td>
+                                <td style={styles.td}>{item.usuarioNome || 'Usuário'}</td>
+                                <td style={styles.td}>
+                                  <span
+                                    style={
+                                      confirmado
+                                        ? styles.acaoConfirmado
+                                        : styles.acaoDesfeito
+                                    }
+                                  >
+                                    {confirmado ? 'Confirmado' : 'Desfeito'}
+                                  </span>
+                                </td>
+                                <td
+                                  style={{
+                                    ...styles.td,
+                                    textAlign: 'right',
+                                    fontWeight: 600,
+                                    color: confirmado ? '#10b981' : '#fca5a5',
+                                  }}
+                                >
+                                  {confirmado ? '+' : '-'} {formatarMoeda(item.valor)}
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
               ) : (
                 <p style={styles.extratoEstado}>
                   Nenhuma movimentação registrada em {nomeMesSelecionado}/{anoExtrato}.
@@ -755,7 +848,11 @@ export function MetaDetalhePage({ metaId, onVoltar }) {
         </section>
 
         <section style={styles.section} className="no-print">
-          <h2 style={styles.sectionTitle}>Tabela Progressiva</h2>
+          <h2 style={styles.sectionTitle}>
+            {meta.tipoMeta === 'PARCELADA_POR_PRAZO'
+              ? 'Parcelas da Meta'
+              : 'Tabela Progressiva'}
+          </h2>
           <p style={styles.sectionHint}>
             Clique em uma célula para confirmar o depósito. Clique novamente se precisar desfazer.
           </p>
@@ -971,6 +1068,21 @@ const styles = {
     margin: '0.35rem 0 0',
     color: '#94a3b8',
     fontSize: '0.9rem',
+  },
+  badgesGroup: {
+    display: 'flex',
+    gap: '0.5rem',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  badgeTipo: {
+    fontSize: '0.75rem',
+    fontWeight: 700,
+    padding: '0.25rem 0.65rem',
+    borderRadius: '999px',
+    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    color: '#7dd3fc',
+    border: '1px solid rgba(56, 189, 248, 0.4)',
   },
   badge: {
     fontSize: '0.75rem',
@@ -1194,6 +1306,44 @@ const styles = {
     border: '1px solid #334155',
     borderRadius: '10px',
     padding: '0.85rem 1rem',
+  },
+  estornosLoteWrapper: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.85rem',
+    marginBottom: '1.15rem',
+  },
+  estornoLoteCard: {
+    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+    border: '1px solid rgba(239, 68, 68, 0.35)',
+    borderRadius: '10px',
+    overflow: 'hidden',
+  },
+  estornoLoteHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '0.75rem',
+    flexWrap: 'wrap',
+    padding: '0.75rem 1rem',
+    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    borderBottom: '1px solid rgba(239, 68, 68, 0.28)',
+  },
+  estornoLoteBadge: {
+    display: 'inline-block',
+    fontSize: '0.76rem',
+    fontWeight: 700,
+    color: '#fca5a5',
+    marginRight: '0.65rem',
+  },
+  estornoLoteMeta: {
+    fontSize: '0.8rem',
+    color: '#cbd5e1',
+  },
+  estornoLoteTotal: {
+    color: '#f87171',
+    fontSize: '1.02rem',
+    fontWeight: 700,
   },
   tableWrapper: {
     overflowX: 'auto',

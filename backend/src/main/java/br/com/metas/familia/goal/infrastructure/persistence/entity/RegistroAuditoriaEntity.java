@@ -38,6 +38,9 @@ public class RegistroAuditoriaEntity {
     @Column(name = "ocorrido_em", nullable = false)
     private Instant ocorridoEm;
 
+    @Column(name = "lote_estorno_id")
+    private UUID loteEstornoId;
+
     public RegistroAuditoriaEntity() {
     }
 
@@ -95,5 +98,13 @@ public class RegistroAuditoriaEntity {
 
     public void setOcorridoEm(Instant ocorridoEm) {
         this.ocorridoEm = ocorridoEm;
+    }
+
+    public UUID getLoteEstornoId() {
+        return loteEstornoId;
+    }
+
+    public void setLoteEstornoId(UUID loteEstornoId) {
+        this.loteEstornoId = loteEstornoId;
     }
 }

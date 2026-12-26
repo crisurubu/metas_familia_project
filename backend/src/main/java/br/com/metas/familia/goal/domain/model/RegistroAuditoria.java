@@ -16,7 +16,9 @@ public class RegistroAuditoria {
     private final UUID usuarioId;
     private final AcaoAuditoria acao;
     private final Instant ocorridoEm;
+    private final UUID loteEstornoId;
 
+    // Construtor legado (mantém compatibilidade com o código atual)
     public RegistroAuditoria(
             UUID id,
             UUID metaId,
@@ -25,6 +27,19 @@ public class RegistroAuditoria {
             UUID usuarioId,
             AcaoAuditoria acao,
             Instant ocorridoEm
+    ) {
+        this(id, metaId, linhaNumero, valor, usuarioId, acao, ocorridoEm, null);
+    }
+
+    public RegistroAuditoria(
+            UUID id,
+            UUID metaId,
+            int linhaNumero,
+            ValorMonetario valor,
+            UUID usuarioId,
+            AcaoAuditoria acao,
+            Instant ocorridoEm,
+            UUID loteEstornoId
     ) {
         if (metaId == null) {
             throw new DominioException("A meta do registro de auditoria é obrigatória.");
@@ -48,14 +63,19 @@ public class RegistroAuditoria {
         this.usuarioId = usuarioId;
         this.acao = acao;
         this.ocorridoEm = ocorridoEm != null ? ocorridoEm : Instant.now();
+        this.loteEstornoId = loteEstornoId;
     }
 
     public static RegistroAuditoria depositoConfirmado(UUID metaId, int linhaNumero, ValorMonetario valor, UUID usuarioId) {
-        return new RegistroAuditoria(UUID.randomUUID(), metaId, linhaNumero, valor, usuarioId, AcaoAuditoria.DEPOSITO_CONFIRMADO, Instant.now());
+        return new RegistroAuditoria(UUID.randomUUID(), metaId, linhaNumero, valor, usuarioId, AcaoAuditoria.DEPOSITO_CONFIRMADO, Instant.now(), null);
     }
 
     public static RegistroAuditoria depositoDesfeito(UUID metaId, int linhaNumero, ValorMonetario valor, UUID usuarioId) {
-        return new RegistroAuditoria(UUID.randomUUID(), metaId, linhaNumero, valor, usuarioId, AcaoAuditoria.DEPOSITO_DESFEITO, Instant.now());
+        return new RegistroAuditoria(UUID.randomUUID(), metaId, linhaNumero, valor, usuarioId, AcaoAuditoria.DEPOSITO_DESFEITO, Instant.now(), null);
+    }
+
+    public static RegistroAuditoria depositoEstornadoEmLote(UUID metaId, int linhaNumero, ValorMonetario valor, UUID usuarioId, UUID loteEstornoId) {
+        return new RegistroAuditoria(UUID.randomUUID(), metaId, linhaNumero, valor, usuarioId, AcaoAuditoria.DEPOSITO_DESFEITO, Instant.now(), loteEstornoId);
     }
 
     public UUID getId() {
@@ -84,5 +104,9 @@ public class RegistroAuditoria {
 
     public Instant getOcorridoEm() {
         return ocorridoEm;
+    }
+
+    public UUID getLoteEstornoId() {
+        return loteEstornoId;
     }
 }

@@ -14,6 +14,11 @@ public record ExtratoMensalDto(
         BigDecimal saldoLiquido,
         int quantidadeConfirmados,
         int quantidadeDesfeitos,
-        List<ExtratoItemDto> itens
+        List<ExtratoItemDto> itens,
+        List<EstornoLoteDto> estornosAgrupados
 ) {
+    public ExtratoMensalDto {
+        itens = itens != null ? itens : List.of();
+        estornosAgrupados = estornosAgrupados != null ? estornosAgrupados : List.of();
+    }
 }

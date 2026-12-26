@@ -24,6 +24,10 @@ public class MetaMapper {
         entity.setChavePix(domain.getChavePix());
         entity.setDonoId(domain.getDonoId());
         entity.setStatus(domain.getStatus());
+        entity.setTipoMeta(domain.getTipoMeta());
+        entity.setDataAlvo(domain.getDataAlvo());
+        entity.setFrequencia(domain.getFrequencia());
+        entity.setValorDivididoPorParticipante(domain.isValorDivididoPorParticipante());
         entity.setCriadoEm(domain.getCriadoEm());
 
         List<ParticipanteMetaEntity> participantesEntities = domain.getParticipantes().stream()
@@ -55,6 +59,10 @@ public class MetaMapper {
                 entity.getChavePix(),
                 entity.getDonoId(),
                 entity.getStatus(),
+                entity.getTipoMeta(),
+                entity.getDataAlvo(),
+                entity.getFrequencia(),
+                entity.isValorDivididoPorParticipante(),
                 participantes,
                 linhas,
                 entity.getCriadoEm()
@@ -70,6 +78,7 @@ public class MetaMapper {
         entity.setUsuarioId(domain.getUsuarioId());
         entity.setAcao(domain.getAcao());
         entity.setOcorridoEm(domain.getOcorridoEm());
+        entity.setLoteEstornoId(domain.getLoteEstornoId());
         return entity;
     }
 
@@ -81,7 +90,8 @@ public class MetaMapper {
                 ValorMonetario.de(entity.getValor()),
                 entity.getUsuarioId(),
                 entity.getAcao(),
-                entity.getOcorridoEm()
+                entity.getOcorridoEm(),
+                entity.getLoteEstornoId()
         );
     }
 

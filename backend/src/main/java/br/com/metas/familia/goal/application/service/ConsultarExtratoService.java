@@ -1,5 +1,6 @@
 package br.com.metas.familia.goal.application.service;
 
+import br.com.metas.familia.goal.application.dto.EstornoLoteDto;
 import br.com.metas.familia.goal.application.dto.ExtratoItemDto;
 import br.com.metas.familia.goal.application.dto.ExtratoMensalDto;
 import br.com.metas.familia.goal.application.port.BuscarParticipantePort;
@@ -16,7 +17,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -80,8 +83,46 @@ public class ConsultarExtratoService {
                         r.getUsuarioId(),
                         cacheNomes.computeIfAbsent(r.getUsuarioId(), this::resolverNome),
                         r.getAcao(),
-                        r.getOcorridoEm()
+                        r.getOcorridoEm(),
+                        r.getLoteEstornoId()
                 ))
+                .toList();
+
+        // Agrupa os estornos feitos em lote (remoção de parceiro com estorno)
+        Map<UUID, List<ExtratoItemDto>> porLote = new LinkedHashMap<>();
+        for (ExtratoItemDto item : itens) {
+            if (item.acao() == AcaoAuditoria.DEPOSITO_DESFEITO && item.loteEstornoId() != null) {
+                porLote.computeIfAbsent(item.loteEstornoId(), k -> new java.util.ArrayList<>()).add(item);
+            }
+        }
+
+        List<EstornoLoteDto> estornosAgrupados = porLote.entrySet().stream()
+                .map(entry -> {
+                    UUID loteId = entry.getKey();
+                    List<ExtratoItemDto> itensDoLote = entry.getValue().stream()
+                            .sorted(Comparator.comparingInt(ExtratoItemDto::linhaNumero))
+                            .toList();
+
+                    ExtratoItemDto primeiro = itensDoLote.get(0);
+                    BigDecimal totalLote = itensDoLote.stream()
+                            .map(ExtratoItemDto::valor)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    Instant ocorridoEm = itensDoLote.stream()
+                            .map(ExtratoItemDto::ocorridoEm)
+                            .max(Instant::compareTo)
+                            .orElse(primeiro.ocorridoEm());
+
+                    return new EstornoLoteDto(
+                            loteId,
+                            primeiro.usuarioId(),
+                            primeiro.usuarioNome(),
+                            totalLote,
+                            itensDoLote.size(),
+                            ocorridoEm,
+                            itensDoLote
+                    );
+                })
+                .sorted(Comparator.comparing(EstornoLoteDto::ocorridoEm).reversed())
                 .toList();
 
         return new ExtratoMensalDto(
@@ -94,7 +135,8 @@ public class ConsultarExtratoService {
                 totalConfirmado.subtract(totalDesfeito),
                 qtdConfirmados,
                 qtdDesfeitos,
-                itens
+                itens,
+                estornosAgrupados
         );
     }
 

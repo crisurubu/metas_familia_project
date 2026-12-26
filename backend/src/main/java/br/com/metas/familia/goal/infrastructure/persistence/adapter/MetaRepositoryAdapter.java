@@ -44,6 +44,10 @@ public class MetaRepositoryAdapter implements MetaRepository {
         entity.setValorAlvo(meta.getValorAlvo().valor());
         entity.setChavePix(meta.getChavePix());
         entity.setStatus(meta.getStatus());
+        entity.setTipoMeta(meta.getTipoMeta());
+        entity.setDataAlvo(meta.getDataAlvo());
+        entity.setFrequencia(meta.getFrequencia());
+        entity.setValorDivididoPorParticipante(meta.isValorDivididoPorParticipante());
 
         atualizarParticipantes(entity, meta.getParticipantes());
         atualizarLinhas(entity, meta.getLinhas());
@@ -80,6 +84,17 @@ public class MetaRepositoryAdapter implements MetaRepository {
     }
 
     private void atualizarLinhas(MetaEntity metaEntity, List<LinhaMeta> linhasDomain) {
+        Set<UUID> idsNoDominio = linhasDomain.stream()
+                .map(LinhaMeta::getId)
+                .collect(Collectors.toSet());
+
+        // Remove linhas antigas em aberto que foram substituídas no recálculo (orphanRemoval = true)
+        boolean removeuLinhas = metaEntity.getLinhas().removeIf(lEntity -> !idsNoDominio.contains(lEntity.getId()));
+        if (removeuLinhas) {
+            // Força o DELETE no PostgreSQL antes dos novos INSERTs para não violar (meta_id, numero)
+            jpaRepository.flush();
+        }
+
         Map<UUID, LinhaMetaEntity> existentes = metaEntity.getLinhas().stream()
                 .collect(Collectors.toMap(LinhaMetaEntity::getId, Function.identity()));
 

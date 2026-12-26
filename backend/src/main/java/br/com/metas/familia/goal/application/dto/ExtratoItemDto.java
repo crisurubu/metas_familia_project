@@ -13,6 +13,19 @@ public record ExtratoItemDto(
         UUID usuarioId,
         String usuarioNome,
         AcaoAuditoria acao,
-        Instant ocorridoEm
+        Instant ocorridoEm,
+        UUID loteEstornoId
 ) {
+    // Construtor legado (mantém compatibilidade com chamadas existentes)
+    public ExtratoItemDto(
+            UUID id,
+            int linhaNumero,
+            BigDecimal valor,
+            UUID usuarioId,
+            String usuarioNome,
+            AcaoAuditoria acao,
+            Instant ocorridoEm
+    ) {
+        this(id, linhaNumero, valor, usuarioId, usuarioNome, acao, ocorridoEm, null);
+    }
 }
